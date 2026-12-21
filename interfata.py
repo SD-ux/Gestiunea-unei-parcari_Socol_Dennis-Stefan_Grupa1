@@ -1,29 +1,29 @@
-import math  # Pentru rotunjirea in sus (ceil) la calculul orelor si la impartirea grilei hartii
-from datetime import datetime  # Pentru obtinerea datei/orei curente si calculul duratei de stationare
-import tkinter as tk  # Biblioteca principala pentru interfata grafica
-from tkinter import ttk, messagebox, filedialog  # Widget-uri moderne (tabel, combobox), pop-up-uri si dialog de salvare fisier
-import date  # Modulul propriu care gestioneaza validarile si fisierele CSV
+import math  # Pentru rotunjirea in sus la calculul orelor si al randurilor de pe harta
+from datetime import datetime  # Pentru ora si data curenta si calculul duratei
+import tkinter as tk  # Biblioteca principala pentru ferestre si elemente grafice
+from tkinter import ttk, messagebox, filedialog  # Widget-uri moderne, mesaje pop-up si ferestre de salvare
+import date  # Conectam modulul nostru date.py
 
 # Setari generale ale parcarii - capacitatea maxima a parcarii se poate schimba
-CAPACITATE_MAXIMA = 20  # Numarul total de locuri disponibile in parcare
-TARIFE_ORARE = {  # Dictionar cu pretul pe ora (in lei) pentru fiecare tip de vehicul
+CAPACITATE_MAXIMA = 20
+TARIFE_ORARE = {
     "autoturism": 5.0,
     "motocicleta": 3.0,
     "duba": 8.0
 }
-FORMAT_ORA = "%H:%M"  # Format standard pentru ora (ex: 14:30)
-FORMAT_DATA = "%d-%m-%Y"  # Format standard pentru data (ex: 21-12-2026)
-FORMAT_COMPLET = "%d-%m-%Y %H:%M"  # Format combinat folosit la calculul diferentei de timp
+FORMAT_ORA = "%H:%M"
+FORMAT_DATA = "%d-%m-%Y"
+FORMAT_COMPLET = "%d-%m-%Y %H:%M"
 
 
 def creeaza_aplicatie():
-    # Construieste fereastra principala a aplicatiei de gestiune a parcarii.
-    root = tk.Tk()  # Creeaza fereastra principala Tkinter
-    root.title("Gestiunea unei parcari")  # Seteaza titlul ferestrei
-    root.geometry("850x580")  # Dimensiunea initiala (latime x inaltime)
-    root.minsize(780, 500)  # Dimensiunea minima la care utilizatorul poate micsora fereastra
+    # Construieste fereastra principala a aplicatiei de gestiune a parcarii
+    root = tk.Tk()
+    root.title("Gestiunea unei parcari")  # Titlul ferestrei principale
+    root.geometry("980x620")  # Dimensiunea ferestrei la pornire
+    root.minsize(880, 520)  # Dimensiunea minima permisa
 
-    # Referinte catre ferestrele secundare (pentru a evita deschiderea lor de mai multe ori simultan)
+    # Referinte catre ferestrele secundare pentru a nu se deschide duplicat
     stare_harta = {
         "fereastra": None,
         "canvas": None,
@@ -40,21 +40,21 @@ def creeaza_aplicatie():
     # ---------------- FUNCTII INTERNE ----------------
 
     def calculeaza_detalii_plata(rand_id):
-        # Extrage valorile de pe randul selectat din tabel
-        nr, tip, ora_intrare_str, data_intrare_str, _loc = tabel.item(rand_id)["values"]
-        tip_afisat = str(tip).capitalize()  # Prima litera majuscula (ex: Autoturism)
+        # Calculeaza durata de stationare si suma de plata pentru randul selectat
+        nr, tip, _nume, _prenume, ora_intrare_str, data_intrare_str, _loc = tabel.item(rand_id)["values"]
+        tip_afisat = str(tip).capitalize()
 
-        ora_iesire_dt = datetime.now()  # Momentul actual (considerat ora iesirii)
+        ora_iesire_dt = datetime.now()  # Momentul curent este tratat ca ora iesirii
         ora_iesire_str = ora_iesire_dt.strftime(FORMAT_ORA)
         data_iesire_str = ora_iesire_dt.strftime(FORMAT_DATA)
 
-        # Converteste data si ora intrarii din text in obiect datetime pentru a face scaderea
+        # Transforma data si ora intrarii in format datetime pentru a face diferenta
         ora_intrare_dt = datetime.strptime(f"{data_intrare_str} {ora_intrare_str}", FORMAT_COMPLET)
-        secunde = max(0, (ora_iesire_dt - ora_intrare_dt).total_seconds())  # Diferenta totala in secunde
-        minute = max(1, int(secunde // 60))  # Minim 1 minut afisat
-        ore_taxate = max(1, math.ceil(secunde / 3600))  # Rotunjire in sus la ora intreaga (minim 1 ora)
-        tarif_ora = TARIFE_ORARE.get(str(tip).lower(), 5.0)  # Cauta tariful dupa tip (implicit 5.0)
-        suma_plata = ore_taxate * tarif_ora  # Calculul final al sumei de plata
+        secunde = max(0, (ora_iesire_dt - ora_intrare_dt).total_seconds())
+        minute = max(1, int(secunde // 60))
+        ore_taxate = max(1, math.ceil(secunde / 3600))  # Rotunjeste in sus la ora intreaga, minim o ora
+        tarif_ora = TARIFE_ORARE.get(str(tip).lower(), 5.0)
+        suma_plata = ore_taxate * tarif_ora
 
         return (
             nr, tip_afisat, ora_intrare_str, data_intrare_str,
@@ -62,42 +62,40 @@ def creeaza_aplicatie():
         )
 
     def gaseste_primul_loc_liber():
-        # Creeaza o multime (set) cu numerele locurilor deja ocupate (ex: {1, 2, 4})
+        # Returneaza cel mai mic numar de loc liber din intervalul disponibil
         locuri_ocupate = set()
-        for rand in tabel.get_children():  # Parcurge toate randurile active din tabel
+        for rand in tabel.get_children():
             valori = tabel.item(rand)["values"]
-            if len(valori) >= 5:
+            if len(valori) >= 7:
                 try:
-                    # Scoate prefixul "P" din "P1", "P2" si converteste la numar intreg
-                    loc_numar = int(str(valori[4]).upper().replace("P", "").strip())
+                    loc_numar = int(str(valori[6]).upper().replace("P", "").strip())
                     locuri_ocupate.add(loc_numar)
                 except ValueError:
                     continue
 
-        # Cauta primul numar de la 1 la CAPACITATE_MAXIMA care nu este in multimea locurilor ocupate
         for loc in range(1, CAPACITATE_MAXIMA + 1):
             if loc not in locuri_ocupate:
                 return loc
-        return None  # Returneaza None daca parcarea este plina
+        return None  # Returneaza None daca nu mai sunt locuri libere
 
     def calculeaza_suma_masini_active():
-        # Aduna sumele curente ale tuturor vehiculelor care se afla inca in parcare
+        # Aduna suma curenta pentru toate vehiculele aflate in parcare
         total_activ = 0.0
         for rand in tabel.get_children():
             try:
                 detalii = calculeaza_detalii_plata(rand)
-                total_activ += detalii[9]  # detalii[9] este suma_plata
+                total_activ += detalii[9]
             except ValueError:
                 continue
         return total_activ
 
     def actualizeaza_statistici():
-        # Recalculeaza si actualizeaza textul din cele 4 celule ale tabelului de statistici din dreapta-jos
-        ocupate = len(tabel.get_children())  # Numarul de masini din tabel
-        libere = CAPACITATE_MAXIMA - ocupate  # Locurile ramase libere
+        # Actualizeaza etichetele de status din partea de jos
+        ocupate = len(tabel.get_children())
+        libere = CAPACITATE_MAXIMA - ocupate
 
-        incasari_totale = date.calculeaza_incasari_totale()  # Totalul din istoric_incasari.csv
-        de_incasat_active = calculeaza_suma_masini_active()  # Totalul estimat pentru masinile active
+        incasari_totale = date.calculeaza_incasari_totale()
+        de_incasat_active = calculeaza_suma_masini_active()
 
         lbl_ocupate_val.config(text=f"Locuri ocupate: {ocupate} / {CAPACITATE_MAXIMA}")
         lbl_libere_val.config(text=f"Locuri libere: {libere}")
@@ -105,12 +103,12 @@ def creeaza_aplicatie():
         lbl_de_incasat.config(text=f"Parcare activa: {de_incasat_active:.2f} lei")
 
     def actualizare_automata():
-        # Recalculeaza automat sumele in timp real la fiecare 10 secunde (10000 ms)
+        # Recalculeaza automat sumele la fiecare 10 secunde
         actualizeaza_statistici()
-        root.after(10000, actualizare_automata)  # Reprogrameaza aceeasi functie peste 10 secunde
+        root.after(10000, actualizare_automata)
 
     def salveaza_raport_pdf():
-        # Importa reportlab abia cand utilizatorul cere export PDF
+        # Salveaza intr-un fisier PDF ales de utilizator situatia curenta
         try:
             from reportlab.lib import colors
             from reportlab.lib.pagesizes import A4
@@ -124,34 +122,33 @@ def creeaza_aplicatie():
             return
 
         acum = datetime.now()
-        # Deschide fereastra de dialog in care utilizatorul alege unde salveaza PDF-ul
         cale_fisier = filedialog.asksaveasfilename(
             title="Salveaza datele parcarii (PDF)",
             defaultextension=".pdf",
             filetypes=[("Fisiere PDF", "*.pdf"), ("Toate fisierele", "*.*")],
             initialfile=f"raport_parcare_{acum.strftime('%d-%m-%Y_%H-%M')}.pdf"
         )
-        if not cale_fisier:  # Daca utilizatorul a apasat Cancel, oprim functia (nu resetam nimic)
+        if not cale_fisier:  # Opreste executia daca utilizatorul inchide fereastra de salvare
             return
 
-        doc = SimpleDocTemplate(cale_fisier, pagesize=A4)  # Initializeaza documentul PDF format A4
-        stiluri = getSampleStyleSheet()  # Stiluri predefinite de text (Title, Normal etc.)
-        elemente = []  # Lista de elemente (paragrafe, tabele, spatii) care vor fi desenate in PDF
+        doc = SimpleDocTemplate(cale_fisier, pagesize=A4)
+        stiluri = getSampleStyleSheet()
+        elemente = []
 
-        elemente.append(Paragraph("Raport Gestiune Parcare", stiluri["Title"]))  # Titlul raportului
-        elemente.append(Spacer(1, 10))  # Spatiu vertical de 10 puncte
+        elemente.append(Paragraph("Raport Gestiune Parcare", stiluri["Title"]))
+        elemente.append(Spacer(1, 10))
 
         # 1. Chenar separat pentru Data generarii si Ora generarii
         tabel_meta = Table(
             [
                 [f"Data generarii: {acum.strftime('%d-%m-%Y')}", f"Ora generarii: {acum.strftime('%H:%M')}"]
             ],
-            colWidths=[235.5, 235.5]
+            colWidths=[255, 255]
         )
         tabel_meta.setStyle(TableStyle([
-            ("BOX", (0, 0), (-1, -1), 0.75, colors.grey),  # Chenar exterior
-            ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.lightgrey),  # Linie despartitoare interioara
-            ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f8f9fa")),  # Fundal gri foarte deschis
+            ("BOX", (0, 0), (-1, -1), 0.75, colors.grey),
+            ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.lightgrey),
+            ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f8f9fa")),
             ("ALIGN", (0, 0), (-1, -1), "CENTER"),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
             ("FONTNAME", (0, 0), (-1, -1), "Helvetica-Bold"),
@@ -163,47 +160,50 @@ def creeaza_aplicatie():
         elemente.append(Spacer(1, 14))
 
         # 2. Tabelul principal cu masinile active
-        date_tabel = [[  # Antetul tabelului
-            "Nr. inmatriculare", "Tip vehicul", "Ora intrare",
-            "Data intrare", "Loc", "Suma curenta (lei)"
+        date_tabel = [[
+            "Nr. inmatriculare", "Tip vehicul", "Nume", "Prenume",
+            "Ora intrare", "Data intrare", "Loc", "Suma"
         ]]
 
-        for rand in tabel.get_children():  # Adauga fiecare vehicul activ in tabelul PDF
+        for rand in tabel.get_children():
             valori = tabel.item(rand)["values"]
-            if len(valori) >= 5:
-                nr, tip, ora_in, data_in, loc = valori[0], valori[1], valori[2], valori[3], valori[4]
+            if len(valori) >= 7:
+                nr, tip, nume, prenume, ora_in, data_in, loc = valori[:7]
                 try:
                     detalii = calculeaza_detalii_plata(rand)
-                    suma_curenta = f"{detalii[9]:.2f}"
+                    suma_curenta = f"{detalii[9]:.2f} lei"
                 except ValueError:
-                    suma_curenta = "0.00"
-                date_tabel.append([str(nr), str(tip).capitalize(), str(ora_in), str(data_in), str(loc), suma_curenta])
+                    suma_curenta = "0.00 lei"
+                date_tabel.append([
+                    str(nr), str(tip).capitalize(), str(nume), str(prenume),
+                    str(ora_in), str(data_in), str(loc), suma_curenta
+                ])
 
-        if len(date_tabel) == 1:  # Daca nu exista vehicule in parcare, adauga un mesaj informativ
-            date_tabel.append(["Nu exista vehicule active in parcare.", "", "", "", "", ""])
+        if len(date_tabel) == 1:  # Mesaj afisat daca nu exista inregistrari active
+            date_tabel.append(["Nu exista vehicule active in parcare.", "", "", "", "", "", "", ""])
 
-        tabel_pdf = Table(date_tabel, colWidths=[105, 80, 68, 78, 45, 95])
+        tabel_pdf = Table(date_tabel, colWidths=[80, 62, 64, 84, 56, 64, 34, 66])
         stil_tabel = [
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#2980b9")),  # Fundal albastru pentru antet
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),  # Text alb in antet
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#2980b9")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("FONTSIZE", (0, 0), (-1, 0), 9),
+            ("FONTSIZE", (0, 0), (-1, 0), 7.5),
             ("ALIGN", (0, 0), (-1, -1), "CENTER"),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("GRID", (0, 0), (-1, -1), 0.75, colors.grey),  # Liniile intregului tabel
-            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f2f4f4")]),  # Randuri alternante
-            ("FONTSIZE", (0, 1), (-1, -1), 9),
+            ("GRID", (0, 0), (-1, -1), 0.75, colors.grey),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f2f4f4")]),
+            ("FONTSIZE", (0, 1), (-1, -1), 7.5),
             ("TOPPADDING", (0, 0), (-1, -1), 6),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
         ]
         if len(tabel.get_children()) == 0:
-            stil_tabel.append(("SPAN", (0, 1), (-1, 1)))  # Uneste celulele pe randul cu mesajul "Nu exista..."
+            stil_tabel.append(("SPAN", (0, 1), (-1, 1)))  # Uneste celulele pe randul de mesaj
         tabel_pdf.setStyle(TableStyle(stil_tabel))
         elemente.append(tabel_pdf)
 
         elemente.append(Spacer(1, 16))
 
-        # 3. Chenar separat pentru statistici (cu "Parcare activa")
+        # 3. Chenar separat pentru statistici
         incasari_totale = date.calculeaza_incasari_totale()
         de_incasat_active = calculeaza_suma_masini_active()
         ocupate = len(tabel.get_children())
@@ -213,7 +213,7 @@ def creeaza_aplicatie():
             [Paragraph(f"<b>Incasari totale:</b> {incasari_totale:.2f} lei", stiluri["Normal"])],
             [Paragraph(f"<b>Parcare activa:</b> {de_incasat_active:.2f} lei", stiluri["Normal"])],
         ]
-        tabel_sumar = Table(date_sumar, colWidths=[471])
+        tabel_sumar = Table(date_sumar, colWidths=[510])
         tabel_sumar.setStyle(TableStyle([
             ("BOX", (0, 0), (-1, -1), 0.75, colors.grey),
             ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.lightgrey),
@@ -225,28 +225,27 @@ def creeaza_aplicatie():
         ]))
         elemente.append(tabel_sumar)
 
-        doc.build(elemente)  # Scrie efectiv fisierul PDF pe disc
+        doc.build(elemente)  # Genereaza si scrie documentul PDF pe disc
 
         # Reseteaza doar incasarile totale dupa salvarea PDF-ului
-        # (vehiculele active si suma din "Parcare activa" raman neatinse)
         date.reseteaza_istoric()
         actualizeaza_statistici()
 
     def deseneaza_harta(event=None):
+        # Redeseneaza dinamic toate locurile pe canvas
         fereastra = stare_harta["fereastra"]
         canvas = stare_harta["canvas"]
-        # Nu face nimic daca fereastra hartii nu este deschisa
         if not fereastra or not fereastra.winfo_exists() or not canvas:
             return
 
-        # Construim un dictionar: {numar_loc: nr_inmatriculare}
+        # Dictionar care mapeaza fiecare loc ocupat la datele sale
         harta_locuri = {}
         for rand in tabel.get_children():
             valori = tabel.item(rand)["values"]
-            if len(valori) >= 5:
+            if len(valori) >= 7:
                 try:
-                    loc = int(str(valori[4]).upper().replace("P", "").strip())
-                    harta_locuri[loc] = str(valori[0])
+                    loc = int(str(valori[6]).upper().replace("P", "").strip())
+                    harta_locuri[loc] = (str(valori[0]), str(valori[2]), str(valori[3]))
                 except ValueError:
                     continue
 
@@ -256,9 +255,9 @@ def creeaza_aplicatie():
         stare_harta["lbl_ocupate"].config(text=f"Locuri ocupate: {nr_ocupate}")
         stare_harta["lbl_libere"].config(text=f"Locuri libere: {nr_libere}")
 
-        canvas.delete("all")  # Sterge desenul vechi inainte de redesenare
+        canvas.delete("all")  # Sterge desenul anterior inainte de actualizare
 
-        # Folosim un numar impar de coloane pentru simetrie (mereu exista un mijloc exact)
+        # Alege un numar impar de coloane pentru aliniere simetrica
         if CAPACITATE_MAXIMA <= 5:
             coloane = max(1, CAPACITATE_MAXIMA)
         elif CAPACITATE_MAXIMA <= 25:
@@ -270,140 +269,178 @@ def creeaza_aplicatie():
             if coloane % 2 == 0:
                 coloane += 1
 
-        randuri = math.ceil(CAPACITATE_MAXIMA / coloane)  # Numarul de randuri necesare
+        randuri = math.ceil(CAPACITATE_MAXIMA / coloane)
 
-        latime_tinta = 820
-        inaltime_tinta = 500
-        spatiu_gap_x = 12 if coloane >= 7 else 22  # Spatiul orizontal intre locuri
-        spatiu_gap_y = 10 if randuri >= 6 else 16  # Spatiul vertical intre randuri
+        latime_tinta = 880
+        inaltime_tinta = 540
+        spatiu_gap_x = 12 if coloane >= 7 else 22
+        spatiu_gap_y = 10 if randuri >= 6 else 16
         margine = 20
 
-        # Dreptunghi orientat VERTICAL (inaltimea mai mare decat latimea)
-        latime = max(48, min(72, (latime_tinta - 2 * margine - (coloane - 1) * spatiu_gap_x) // coloane))
-        inaltime_totala = max(72, min(116, (inaltime_tinta - 2 * margine - (randuri - 1) * spatiu_gap_y) // randuri))
-        if inaltime_totala <= latime:
-            inaltime_totala = int(latime * 1.45)
+        latime = max(78, min(115, (latime_tinta - 2 * margine - (coloane - 1) * spatiu_gap_x) // coloane))
+        inaltime_totala = max(98, min(132, (inaltime_tinta - 2 * margine - (randuri - 1) * spatiu_gap_y) // randuri))
 
-        inaltime_loc = int(inaltime_totala * 0.72)  # Partea colorata de sus (P1, P2...)
-        inaltime_nr = inaltime_totala - inaltime_loc  # Caseta alba de jos pentru numarul de inmatriculare
+        # Imparte fiecare loc in trei sectiuni verticale
+        inaltime_loc = int(inaltime_totala * 0.45)
+        inaltime_nr = int(inaltime_totala * 0.23)
+        inaltime_nume = inaltime_totala - inaltime_loc - inaltime_nr
 
         spatiu_x = latime + spatiu_gap_x
         spatiu_y = inaltime_totala + spatiu_gap_y
 
-        # Dimensiunea maxima a grilei (pe un rand complet)
         latime_grila = coloane * latime + (coloane - 1) * spatiu_gap_x
         inaltime_grila = randuri * inaltime_totala + (randuri - 1) * spatiu_gap_y
 
-        # Dimensiunea actuala a canvas-ului
         canvas.update_idletasks()
         cw = max(canvas.winfo_width(), latime_grila + 2 * margine)
         ch = max(canvas.winfo_height(), inaltime_grila + 2 * margine)
 
-        # Centram grila pe verticala
-        offset_y = (ch - inaltime_grila) / 2
+        offset_y = (ch - inaltime_grila) / 2  # Centreaza grila pe verticala
 
-        font_loc = 8 if latime < 56 else 10
-        font_nr = 6 if latime < 58 else 7
+        font_loc = 10 if latime >= 90 else 9
+        font_nr = 8 if latime >= 90 else 7
+        font_nume = 7
 
-        # Deseneaza fiecare loc de parcare pe rand
         for i in range(CAPACITATE_MAXIMA):
             numar_loc = i + 1
             rand = i // coloane
             col = i % coloane
 
-            # Calculam cate locuri sunt pe acest rand si il centram pe mijloc
             nr_pe_rand = min(coloane, CAPACITATE_MAXIMA - rand * coloane)
             latime_rand = nr_pe_rand * latime + (nr_pe_rand - 1) * spatiu_gap_x
-            offset_x_rand = (cw - latime_rand) / 2
+            offset_x_rand = (cw - latime_rand) / 2  # Centreaza fiecare rand pe orizontala
 
             x1 = offset_x_rand + col * spatiu_x
             y1 = offset_y + rand * spatiu_y
             x2 = x1 + latime
             y2 = y1 + inaltime_loc
             y3 = y2 + inaltime_nr
+            y4 = y3 + inaltime_nume
 
             este_ocupat = numar_loc in harta_locuri
-            culoare = "#e74c3c" if este_ocupat else "#3498db"  # rosu = ocupat, albastru = liber
+            culoare = "#e74c3c" if este_ocupat else "#3498db"  # Rosu pentru ocupat, albastru pentru liber
 
-            # Dreptunghiul de sus (colorat) cu eticheta locului (P1, P2...)
+            # Deseneaza caseta superioara colorata cu eticheta locului
             canvas.create_rectangle(x1, y1, x2, y2, fill=culoare, outline="#333333", width=1.5)
             canvas.create_text(
                 (x1 + x2) / 2, (y1 + y2) / 2,
                 text=f"P{numar_loc}", fill="white", font=("Arial", font_loc, "bold")
             )
 
-            # Dreptunghiul de jos (alb) cu numarul de inmatriculare daca locul e ocupat
-            canvas.create_rectangle(x1, y2, x2, y3, fill="#f8f9fa", outline="#333333", width=1.5)
+            # Deseneaza casetele inferioare pentru detaliile vehiculului si ale proprietarului
+            canvas.create_rectangle(x1, y2, x2, y3, fill="#ffffff", outline="#333333", width=1.5)
+            canvas.create_rectangle(x1, y3, x2, y4, fill="#f1f5f9", outline="#333333", width=1.5)
+
             if este_ocupat:
+                nr_auto, nume_p, prenume_p = harta_locuri[numar_loc]
                 canvas.create_text(
                     (x1 + x2) / 2, (y2 + y3) / 2,
-                    text=harta_locuri[numar_loc], fill="#333333", font=("Arial", font_nr, "bold")
+                    text=nr_auto, fill="#111111", font=("Arial", font_nr, "bold")
+                )
+                text_persoana = f"{nume_p}\n{prenume_p}".strip()
+                canvas.create_text(
+                    (x1 + x2) / 2, (y3 + y4) / 2,
+                    text=text_persoana, fill="#1e293b", font=("Arial", font_nume, "bold"),
+                    justify="center"
                 )
 
-        # Actualizeaza zona de derulare pentru scrollbar
-        canvas.config(scrollregion=(0, 0, cw, ch))
+        canvas.config(scrollregion=(0, 0, cw, ch))  # Actualizeaza zona de derulare
 
     def actualizeaza_harta_daca_deschisa():
-        # Redeseneaza harta automat cand intra/iese o masina (doar daca fereastra e deschisa)
         if stare_harta["fereastra"] and stare_harta["fereastra"].winfo_exists():
             deseneaza_harta()
 
     def salveaza_stare_tabel():
-        # Extrage toate randurile din Treeview si le salveaza in parcare_activa.csv
+        # Trimite toate randurile curente din tabel catre modulul de fisiere
         masini = [list(tabel.item(rand)["values"]) for rand in tabel.get_children()]
         date.salveaza_masini_active(masini)
 
     def incarca_date_initiale():
-        # Goleste tabelul si il reincarca cu datele din parcare_activa.csv
+        # Reincarca datele din fisierul CSV si actualizeaza interfata
         tabel.delete(*tabel.get_children())
         for masina in date.incarca_masini_active():
-            if len(masina) == 5:
+            if len(masina) == 7:
                 masina[1] = str(masina[1]).capitalize()
-                loc_text = str(masina[4]).upper().replace("P", "").strip()
-                masina[4] = f"P{loc_text}"
+                masina[2] = date.formateaza_nume(str(masina[2])) if str(masina[2]).strip() else ""
+                masina[3] = date.formateaza_prenume(str(masina[3])) or ""
+                loc_text = str(masina[6]).upper().replace("P", "").strip()
+                masina[6] = f"P{loc_text}"
                 tabel.insert("", tk.END, values=masina)
         actualizeaza_statistici()
         actualizeaza_harta_daca_deschisa()
 
     def intrare_masina():
-        nr = e_nr.get().strip().upper()  # Preia textul, elimina spatiile inutile si il face majuscule
+        # Preia si valideaza datele introduse de utilizator
+        nr = e_nr.get().strip().upper()
         tip = cb_tip.get().capitalize()
+        nume_raw = e_nume.get()
+        prenume_raw = e_prenume.get()
 
-        if not nr:  # Verifica daca campul numarului este gol
-            messagebox.showwarning("Atentie", "Introduceti numarul de inmatriculare.")
+        if not nr:
+            messagebox.showwarning("Atentie", "Introduceti numarul de inmatriculare!")
             return
 
-        if not date.valideaza_numar_inmatriculare(nr):  # Valideaza formatul cu regex
-            messagebox.showerror(
-                "Numar invalid",
-                "Formatul numarului de inmatriculare este invalid!\n"
-            )
+        if not date.valideaza_numar_inmatriculare(nr):
+            messagebox.showerror("Numar invalid", "Formatul numarului de inmatriculare este invalid!")
             return
 
-        loc_liber = gaseste_primul_loc_liber()  # Aloca automat cel mai mic loc liber
+        if not date.valideaza_nume_sau_prenume(nume_raw, max_cuvinte=1):
+            messagebox.showwarning("Atentie", "Introduceti un nume valid!")
+            return
+
+        if not date.valideaza_nume_sau_prenume(prenume_raw, max_cuvinte=3):
+            messagebox.showwarning("Atentie", "Introduceti un prenume valid!")
+            return
+
+        nume = date.formateaza_nume(nume_raw)
+        prenume = date.formateaza_prenume(prenume_raw)
+
+        loc_liber = gaseste_primul_loc_liber()
         if loc_liber is None:
-            messagebox.showerror("Parcare plina", "Nu mai exista locuri disponibile in parcare.")
+            messagebox.showerror("Parcare plina", "Nu mai exista locuri disponibile in parcare!")
             return
 
-        for rand in tabel.get_children():  # Previne inregistrarea dubla a aceleiasi masini
-            if tabel.item(rand)["values"][0] == nr:
-                messagebox.showwarning("Atentie", f"Vehiculul {nr} se afla deja in parcare.")
+        for rand in tabel.get_children():  # Previne inregistrarea dubla cu aceleasi date
+            valori = tabel.item(rand)["values"]
+            nr_ex = str(valori[0]).strip().upper()
+            tip_ex = str(valori[1]).strip().lower()
+            nume_ex = str(valori[2]).strip().lower()
+            prenume_ex = str(valori[3]).strip().lower()
+
+            if (
+                nr_ex == nr
+                and tip_ex == tip.lower()
+                and nume_ex == nume.lower()
+                and prenume_ex == prenume.lower()
+            ):
+                messagebox.showwarning("Atentie", "Persoana asta este deja introdusa!")
                 return
+
+        confirmare = messagebox.askyesno(
+            "Confirmare intrare",
+            f"Confirmi intrarea persoanei?"
+        )
+        if not confirmare:
+            return
 
         acum = datetime.now()
         ora_intrare = acum.strftime(FORMAT_ORA)
         data_intrare = acum.strftime(FORMAT_DATA)
 
-        tabel.insert("", tk.END, values=(nr, tip, ora_intrare, data_intrare, f"P{loc_liber}"))
-        salveaza_stare_tabel()  # Salveaza imediat in CSV
+        tabel.insert("", tk.END, values=(nr, tip, nume, prenume, ora_intrare, data_intrare, f"P{loc_liber}"))
+        salveaza_stare_tabel()
         actualizeaza_statistici()
         actualizeaza_harta_daca_deschisa()
 
-        e_nr.delete(0, tk.END)  # Goleste caseta de text dupa inregistrare
+        # Goleste campurile de introducere dupa adaugare
+        e_nr.delete(0, tk.END)
+        e_nume.delete(0, tk.END)
+        e_prenume.delete(0, tk.END)
 
     def iesire_masina():
-        selectat = tabel.selection()  # Ia ID-ul randului selectat din tabel
-        if not selectat:  # Daca nu e nimic selectat, nu face nimic
+        # Proceseaza iesirea randului selectat din tabel
+        selectat = tabel.selection()
+        if not selectat:
             return
 
         try:
@@ -412,12 +449,19 @@ def creeaza_aplicatie():
                 ora_iesire_str, data_iesire_str, minute, ore_taxate, tarif_ora, suma_plata
             ) = calculeaza_detalii_plata(selectat[0])
         except ValueError:
-            messagebox.showerror("Eroare", "Formatul orei sau datei de intrare este invalid.")
+            messagebox.showerror("Eroare", "Formatul orei sau datei de intrare este invalid!")
             return
 
-        tabel.delete(selectat[0])  # Sterge masina din tabelul activ
-        salveaza_stare_tabel()  # Actualizeaza parcare_activa.csv
-        date.adauga_in_istoric(  # Adauga tranzactia in istoric_incasari.csv
+        confirmare = messagebox.askyesno(
+            "Confirmare iesire",
+            f"Confirmi iesirea?"
+        )
+        if not confirmare:
+            return
+
+        tabel.delete(selectat[0])
+        salveaza_stare_tabel()
+        date.adauga_in_istoric(
             nr, tip, ora_intrare_str, data_intrare_str,
             ora_iesire_str, data_iesire_str, ore_taxate, suma_plata
         )
@@ -425,18 +469,18 @@ def creeaza_aplicatie():
         actualizeaza_harta_daca_deschisa()
 
     def arata_harta_parcare():
-        # Daca fereastra exista deja, o aduce in fata fara sa deschida una noua
+        # Deschide fereastra cu harta sau o aduce in prim-plan daca exista deja
         if stare_harta["fereastra"] and stare_harta["fereastra"].winfo_exists():
             stare_harta["fereastra"].lift()
             deseneaza_harta()
             return
 
-        fereastra_harta = tk.Toplevel(root)  # Creeaza fereastra secundara
+        fereastra_harta = tk.Toplevel(root)
         fereastra_harta.title("Harta parcare - Status locuri")
-        fereastra_harta.geometry("880x640")
-        fereastra_harta.minsize(540, 320)
+        fereastra_harta.geometry("940x680")
+        fereastra_harta.minsize(600, 380)
 
-        def la_inchidere():  # Curata referintele cand utilizatorul apasa X
+        def la_inchidere():  # Curata referintele la inchiderea ferestrei
             stare_harta["fereastra"] = None
             stare_harta["canvas"] = None
             stare_harta["lbl_ocupate"] = None
@@ -445,31 +489,21 @@ def creeaza_aplicatie():
 
         fereastra_harta.protocol("WM_DELETE_WINDOW", la_inchidere)
 
-        tk.Label(
-            fereastra_harta,
-            text="Parcare",
-            font=("Arial", 16, "bold")
-        ).pack(pady=(10, 4))
+        tk.Label(fereastra_harta, text="Parcare", font=("Arial", 16, "bold")).pack(pady=(10, 4))
 
         cadru_status = tk.Frame(fereastra_harta)
         cadru_status.pack(pady=(0, 8))
 
-        lbl_ocupate = tk.Label(
-            cadru_status, text="", font=("Arial", 10, "bold"), fg="#c0392b"
-        )
+        lbl_ocupate = tk.Label(cadru_status, text="", font=("Arial", 10, "bold"), fg="#c0392b")
         lbl_ocupate.pack(side=tk.LEFT, padx=15)
 
-        lbl_libere = tk.Label(
-            cadru_status, text="", font=("Arial", 10, "bold"), fg="#2980b9"
-        )
+        lbl_libere = tk.Label(cadru_status, text="", font=("Arial", 10, "bold"), fg="#2980b9")
         lbl_libere.pack(side=tk.LEFT, padx=15)
 
         cadru_canvas = tk.Frame(fereastra_harta)
         cadru_canvas.pack(fill=tk.BOTH, expand=True, padx=12, pady=4)
 
-        canvas = tk.Canvas(
-            cadru_canvas, bg="white", highlightthickness=1, highlightbackground="#cccccc"
-        )
+        canvas = tk.Canvas(cadru_canvas, bg="white", highlightthickness=1, highlightbackground="#cccccc")
         scroll_y = ttk.Scrollbar(cadru_canvas, orient=tk.VERTICAL, command=canvas.yview)
         scroll_x = ttk.Scrollbar(cadru_canvas, orient=tk.HORIZONTAL, command=canvas.xview)
         canvas.configure(yscrollcommand=scroll_y.set, xscrollcommand=scroll_x.set)
@@ -492,10 +526,11 @@ def creeaza_aplicatie():
         stare_harta["lbl_ocupate"] = lbl_ocupate
         stare_harta["lbl_libere"] = lbl_libere
 
-        canvas.bind("<Configure>", deseneaza_harta)  # Redeseneaza harta la redimensionarea ferestrei
+        canvas.bind("<Configure>", deseneaza_harta)  # Redeseneaza automat la redimensionare
         deseneaza_harta()
 
     def deschide_manual_ajutor():
+        # Deschide fereastra cu manualul intern de utilizare
         if stare_ajutor["fereastra"] and stare_ajutor["fereastra"].winfo_exists():
             stare_ajutor["fereastra"].lift()
             return
@@ -522,81 +557,39 @@ def creeaza_aplicatie():
         cadru_text.pack(fill=tk.BOTH, expand=True, padx=14, pady=6)
 
         text_ajutor = tk.Text(
-            cadru_text,
-            wrap=tk.WORD,  # Rupe liniile intre cuvinte, nu in mijlocul lor
-            font=("Arial", 10),
-            padx=12,
-            pady=10,
-            bg="#f8f9fa",
-            relief="solid",
-            borderwidth=1
+            cadru_text, wrap=tk.WORD, font=("Arial", 10),
+            padx=12, pady=10, bg="#f8f9fa", relief="solid", borderwidth=1
         )
         scroll = ttk.Scrollbar(cadru_text, orient=tk.VERTICAL, command=text_ajutor.yview)
         text_ajutor.configure(yscrollcommand=scroll.set)
-
         scroll.pack(side=tk.RIGHT, fill=tk.Y)
         text_ajutor.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
-        # Stiluri pentru titlurile de sectiune si textul normal
         text_ajutor.tag_configure("titlu", font=("Arial", 11, "bold"), foreground="#2980b9", spacing1=8, spacing3=3)
         text_ajutor.tag_configure("normal", font=("Arial", 10), spacing3=4)
 
         continut = [
             ("titlu", "1. Pașii de bază (Intrare și Ieșire vehicule)\n"),
             ("normal", (
-                "• Pentru a înregistra o mașină: completează numărul de înmatriculare, alege tipul "
-                "vehiculului și apasă „Intrare mașină”. Aplicația alocă automat primul loc liber (P1, P2, ...).\n"
-                "• Pentru a scoate o mașină: selectează rândul din tabel și apasă „Ieșire mașină”. "
-                "Locul ei devine liber (albastru pe hartă), iar celelalte mașini rămân pe locurile lor.\n"
+                "• Pentru a înregistra o mașină: completează numărul de înmatriculare, tipul vehiculului, "
+                "numele și prenumele și apasă „Intrare masina”.\n"
+                "• Pentru a scoate o mașină: selectează rândul din tabel și apasă „Iesire masina si achitarea platii”.\n"
             )),
             ("titlu", "2. Reguli, validări și tarife orare\n"),
             ("normal", (
-                "• Formatul numărului de înmatriculare: 1–2 litere, 1–3 cifre, 1–3 litere (ex: B 123 ABC).\n"
-                "• Tarife orare:\n"
-                "   - Autoturism: 5.00 lei / oră\n"
-                "   - Motocicletă: 3.00 lei / oră\n"
-                "   - Dubă: 8.00 lei / oră\n"
-                "• Timpul de staționare se calculează automat și se rotunjește în sus la oră întreagă.\n"
-                "• Sumele din „Parcare activă” se actualizează automat la fiecare 10 secunde.\n"
-            )),
-            ("titlu", "3. Meniuri și butoane\n"),
-            ("normal", (
-                "• Fișier → Salvează: generează un raport PDF cu data și ora generării, tabelul "
-                "vehiculelor active și sumarul financiar.\n"
-                "• Fișier → Actualizează: reîncarcă datele direct din parcare_activa.csv și actualizează harta.\n"
-                "• Fișier → Ieșire: închide aplicația.\n"
-                "• Harta parcare: afișează grafic locurile (albastru = liber, roșu = ocupat) în timp real.\n"
-            )),
-            ("titlu", "4. Unde se salvează datele\n"),
-            ("normal", (
-                "• parcare_activa.csv: păstrează mașinile aflate în prezent în parcare și locurile lor.\n"
-                "• istoric_incasari.csv: păstrează istoricul complet al vehiculelor ieșite și sumele încasate.\n"
-                "Atenție: nu șterge aceste fișiere dacă vrei să păstrezi datele.\n"
-            )),
-            ("titlu", "5. Rezolvarea erorilor frecvente\n"),
-            ("normal", (
-                "• Eroare la export PDF („reportlab lipsă”): rulează în terminal comanda:\n"
-                "  pip install reportlab\n"
-                "• „Număr invalid”: verifică să nu existe caractere speciale și să respecte formatul standard.\n"
+                "• Formatul numărului: 1–2 litere, 1–3 cifre, 1–3 litere (ex: B 123 ABC).\n"
+                "• Tarife: Autoturism 5.00 lei/oră, Motocicletă 3.00 lei/oră, Dubă 8.00 lei/oră.\n"
             )),
         ]
-
         for tag, paragraf in continut:
             text_ajutor.insert(tk.END, paragraf, tag)
+        text_ajutor.config(state=tk.DISABLED)  # Dezactiveaza editarea textului de catre utilizator
 
-        text_ajutor.config(state=tk.DISABLED)  # Blocheaza editarea textului de catre utilizator
-
-        tk.Button(
-            fereastra_ajutor,
-            text="Închide",
-            command=la_inchidere,
-            width=14,
-            bg="#e0e0e0"
-        ).pack(pady=(4, 12))
-
+        tk.Button(fereastra_ajutor, text="Închide", command=la_inchidere, width=14, bg="#e0e0e0").pack(pady=(4, 12))
         stare_ajutor["fereastra"] = fereastra_ajutor
 
     def despre():
+        # Deschide fereastra cu informatii despre aplicatie
         if stare_despre["fereastra"] and stare_despre["fereastra"].winfo_exists():
             stare_despre["fereastra"].lift()
             return
@@ -604,7 +597,7 @@ def creeaza_aplicatie():
         fereastra_despre = tk.Toplevel(root)
         fereastra_despre.title("Despre")
         fereastra_despre.geometry("420x210")
-        fereastra_despre.resizable(False, False)  # Nu permite redimensionarea ferestrei Despre
+        fereastra_despre.resizable(False, False)
 
         def la_inchidere():
             stare_despre["fereastra"] = None
@@ -612,48 +605,23 @@ def creeaza_aplicatie():
 
         fereastra_despre.protocol("WM_DELETE_WINDOW", la_inchidere)
 
+        tk.Label(fereastra_despre, text="Gestiunea unei parcări", font=("Arial", 14, "bold"), fg="#1f618d").pack(pady=(20, 4))
+        tk.Label(fereastra_despre, text="Versiunea 1.0", font=("Arial", 10, "bold"), fg="#555555").pack(pady=(0, 12))
         tk.Label(
             fereastra_despre,
-            text="Gestiunea unei parcări",
-            font=("Arial", 14, "bold"),
-            fg="#1f618d"
-        ).pack(pady=(20, 4))
-
-        tk.Label(
-            fereastra_despre,
-            text="Versiunea 1.0",
-            font=("Arial", 10, "bold"),
-            fg="#555555"
-        ).pack(pady=(0, 12))
-
-        tk.Label(
-            fereastra_despre,
-            text=(
-                "Aplicație pentru evidența locurilor de parcare,\n"
-                "monitorizarea în timp real a vehiculelor \n"
-                "si calculul automat al tarifelor"
-            ),
-            font=("Arial", 10),
-            justify="center"
+            text="Aplicație pentru evidența locurilor de parcare,\nmonitorizarea în timp real a vehiculelor\nsi calculul automat al tarifelor",
+            font=("Arial", 10), justify="center"
         ).pack(padx=20, pady=(0, 18))
-
-        tk.Button(
-            fereastra_despre,
-            text="Închide",
-            command=la_inchidere,
-            width=12,
-            bg="#e0e0e0"
-        ).pack()
-
+        tk.Button(fereastra_despre, text="Închide", command=la_inchidere, width=12, bg="#e0e0e0").pack()
         stare_despre["fereastra"] = fereastra_despre
 
     # ---------------- MENIU ----------------
-    meniu = tk.Menu(root)  # Bara de meniu principala din partea de sus
+    meniu = tk.Menu(root)
 
-    m_fisier = tk.Menu(meniu, tearoff=0)  # tearoff=0 elimina linia punctata de detasare a meniului
+    m_fisier = tk.Menu(meniu, tearoff=0)
     m_fisier.add_command(label="Salvează raport", command=salveaza_raport_pdf)
     m_fisier.add_command(label="Actualizează", command=incarca_date_initiale)
-    m_fisier.add_separator()  # Linie orizontala de separare in meniu
+    m_fisier.add_separator()
     m_fisier.add_command(label="Ieșire", command=root.destroy)
     meniu.add_cascade(label="Fișier", menu=m_fisier)
 
@@ -669,45 +637,57 @@ def creeaza_aplicatie():
     cadru_intrare = tk.LabelFrame(root, text="Inregistrare intrare vehicul", padx=10, pady=10)
     cadru_intrare.pack(fill=tk.X, padx=10, pady=8)
 
-    tk.Label(cadru_intrare, text="Numar inmatriculare:").grid(row=0, column=0, sticky="w", padx=4)
-    e_nr = tk.Entry(cadru_intrare, width=18)  # Caseta de text pentru numarul de inmatriculare
-    e_nr.grid(row=0, column=1, padx=4)
+    tk.Label(cadru_intrare, text="Numar inmatriculare:").grid(row=0, column=0, sticky="w", padx=4, pady=2)
+    e_nr = tk.Entry(cadru_intrare, width=18)
+    e_nr.grid(row=0, column=1, padx=4, pady=2)
 
-    tk.Label(cadru_intrare, text="Tip vehicul:").grid(row=0, column=2, sticky="w", padx=4)
-    cb_tip = ttk.Combobox(  # Lista derulanta pentru tipul de vehicul
+    tk.Label(cadru_intrare, text="Tip vehicul:").grid(row=0, column=2, sticky="w", padx=4, pady=2)
+    cb_tip = ttk.Combobox(
         cadru_intrare,
         values=[tip.capitalize() for tip in TARIFE_ORARE.keys()],
-        state="readonly",  # Impiedica utilizatorul sa scrie manual alt tip
+        state="readonly",  # Permite doar alegerea din lista predefinita
         width=15
     )
-    cb_tip.current(0)  # Selecteaza implicit prima optiune (Autoturism)
-    cb_tip.grid(row=0, column=3, padx=4)
+    cb_tip.current(0)  # Selecteaza implicit prima optiune
+    cb_tip.grid(row=0, column=3, padx=4, pady=2)
+
+    tk.Label(cadru_intrare, text="Nume:").grid(row=1, column=0, sticky="w", padx=4, pady=4)
+    e_nume = tk.Entry(cadru_intrare, width=18)
+    e_nume.grid(row=1, column=1, padx=4, pady=4)
+
+    tk.Label(cadru_intrare, text="Prenume:").grid(row=1, column=2, sticky="w", padx=4, pady=4)
+    e_prenume = tk.Entry(cadru_intrare, width=18)
+    e_prenume.grid(row=1, column=3, padx=4, pady=4)
 
     tk.Button(
-        cadru_intrare, text="Intrare masina", command=intrare_masina, bg="lightgreen", width=15
-    ).grid(row=0, column=4, padx=10)
+        cadru_intrare, text="Intrare masina", command=intrare_masina, bg="lightgreen", width=16, height=2
+    ).grid(row=0, column=4, rowspan=2, padx=14)
 
     # ---------------- ZONA 2: TABEL MASINI ACTIVE ----------------
     cadru_tabel = tk.Frame(root)
     cadru_tabel.pack(fill=tk.BOTH, expand=True, padx=10, pady=5)
 
-    tabel = ttk.Treeview(  # Tabelul principal cu 5 coloane
+    tabel = ttk.Treeview(
         cadru_tabel,
-        columns=("nr", "tip", "ora_intrare", "data_intrare", "loc"),
-        show="headings",  # Afiseaza doar capul de tabel (ascunde coloana goala implicita)
+        columns=("nr", "tip", "nume", "prenume", "ora_intrare", "data_intrare", "loc"),
+        show="headings",  # Afiseaza doar capetele de tabel
         height=12
     )
     tabel.heading("nr", text="Numar inmatriculare")
     tabel.heading("tip", text="Tip vehicul")
+    tabel.heading("nume", text="Nume")
+    tabel.heading("prenume", text="Prenume")
     tabel.heading("ora_intrare", text="Ora intrarii")
     tabel.heading("data_intrare", text="Data intrarii")
     tabel.heading("loc", text="Loc")
 
-    tabel.column("nr", width=190, anchor="center")
-    tabel.column("tip", width=150, anchor="center")
-    tabel.column("ora_intrare", width=130, anchor="center")
-    tabel.column("data_intrare", width=150, anchor="center")
-    tabel.column("loc", width=70, anchor="center")
+    tabel.column("nr", width=140, anchor="center")
+    tabel.column("tip", width=110, anchor="center")
+    tabel.column("nume", width=130, anchor="center")
+    tabel.column("prenume", width=155, anchor="center")
+    tabel.column("ora_intrare", width=95, anchor="center")
+    tabel.column("data_intrare", width=115, anchor="center")
+    tabel.column("loc", width=65, anchor="center")
     tabel.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
     scrollbar = ttk.Scrollbar(cadru_tabel, orient=tk.VERTICAL, command=tabel.yview)
@@ -719,17 +699,16 @@ def creeaza_aplicatie():
     cadru_jos.pack(fill=tk.X)
 
     tk.Button(
-        cadru_jos, text="Iesire masina si \n achitarea platii", command=iesire_masina, bg="#ffcccc", width=20
+        cadru_jos, text="Iesire masina si \n achitarea platii", command=iesire_masina, bg="#ffcccc", width=20, height=2
     ).pack(side=tk.LEFT)
 
     tk.Button(
-        cadru_jos, text="Harta parcare", command=arata_harta_parcare, bg="#cce5ff", width=16
+        cadru_jos, text="Harta parcare", command=arata_harta_parcare, bg="#cce5ff", width=20, height=2
     ).pack(side=tk.LEFT, padx=12)
 
-    cadru_stats = tk.Frame(cadru_jos, bg="black")  # Fundal negru care formeaza liniile de 1px ale tabelului
+    cadru_stats = tk.Frame(cadru_jos, bg="black")  # Fundal negru pentru conturul celulelor
     cadru_stats.pack(side=tk.RIGHT)
 
-    # Chenare tip tabel cu linii uniforme de exact 1px peste tot (bd=0 si spatiere din grid)
     lbl_ocupate_val = tk.Label(
         cadru_stats, text="", font=("Arial", 10, "bold"), fg="black",
         bg="#f8f9fa", bd=0, padx=10, pady=4
@@ -754,7 +733,7 @@ def creeaza_aplicatie():
     )
     lbl_de_incasat.grid(row=1, column=1, padx=(0, 1), pady=(0, 1), sticky="ew")
 
-    incarca_date_initiale()  # Populeaza tabelul cu datele salvate la pornirea aplicatiei
-    actualizare_automata()  # Porneste actualizarea automata la fiecare 10 secunde
+    incarca_date_initiale()  # Incarca datele salvate la deschiderea aplicatiei
+    actualizare_automata()  # Porneste actualizarea periodica
 
     return root

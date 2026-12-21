@@ -1,1 +1,3 @@
-nr_inmatriculare,tip_vehicul,ora_intrare,data_intrare,loc
+nr_inmatriculare,tip_vehicul,nume,prenume,ora_intrare,data_intrare,loc
+BV 555 POP,Autoturism,Dennis,Stefan,19:42,21-12-2026,P1
+BV 909 POP,Autoturism,Socol,Dennis,19:45,21-12-2026,P4
