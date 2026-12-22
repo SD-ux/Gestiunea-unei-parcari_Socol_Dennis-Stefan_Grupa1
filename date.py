@@ -1,10 +1,16 @@
 import csv  # Biblioteca standard pentru citirea si scrierea fisierelor tabelare (.csv)
-import os  # Biblioteca pentru verificarea existentei fisierelor pe disc
+import os  # Biblioteca pentru verificarea existentei fisierelor si lucrul cu caile pe disc
 import re  # Biblioteca pentru expresii regulate, folosita la validarea textului
-from datetime import datetime  # Pentru obtinerea datei curente a sistemului
 
-FISIER_ACTIV = "parcare_activa.csv"  # Fisierul care retine vehiculele aflate in prezent in parcare
-FISIER_ISTORIC = "istoric_incasari.csv"  # Fisierul care retine tranzactiile finalizate
+# Caile sunt legate de folderul proiectului ca fisierele sa se salveze aici mereu
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+FISIER_ACTIV = os.path.join(BASE_DIR, "parcare_activa.csv")  # Fisierul care retine vehiculele aflate in prezent in parcare
+FISIER_ISTORIC = os.path.join(BASE_DIR, "istoric_incasari.csv")  # Fisierul care retine tranzactiile finalizate
+
+
+def normalizeaza_numar_inmatriculare(nr):
+    # Scoate toate spatiile ca sa putem compara corect numerele intre ele (ex: B 111 JON == B111JON)
+    return re.sub(r"\s+", "", nr.strip().upper())
 
 
 def valideaza_numar_inmatriculare(nr):
@@ -79,11 +85,14 @@ def salveaza_masini_active(masini):
 
 def adauga_in_istoric(nr_inmatriculare, tip_vehicul, ora_intrare, data_intrare, ora_iesire, data_iesire, ore_taxate, suma):
     # Adauga o tranzactie finalizata la sfarsitul fisierului de istoric
-    fisier_exista = os.path.exists(FISIER_ISTORIC)
+    # Verificam si daca are continut, ca sa scriem antetul si daca fisierul e gol (0 bytes)
+    fisier_exista_si_nu_e_gol = (
+        os.path.exists(FISIER_ISTORIC) and os.path.getsize(FISIER_ISTORIC) > 0
+    )
 
     with open(FISIER_ISTORIC, mode="a", encoding="utf-8", newline="") as f:  # Modul append adauga la final
         scriitor = csv.writer(f)
-        if not fisier_exista:  # Daca fisierul abia s-a creat, scrie antetul
+        if not fisier_exista_si_nu_e_gol:  # Daca fisierul abia s-a creat sau e gol, scrie antetul
             scriitor.writerow([
                 "nr_inmatriculare", "tip_vehicul", "ora_intrare", "data_intrare",
                 "ora_iesire", "data_iesire", "ore_taxate", "suma_lei"
@@ -104,27 +113,6 @@ def reseteaza_istoric():
         ])
 
 
-def calculeaza_incasari_azi():
-    # Calculeaza suma totala incasata in data curenta
-    total = 0.0
-    if not os.path.exists(FISIER_ISTORIC):
-        return total
-
-    data_azi = datetime.now().strftime("%d-%m-%Y")
-
-    with open(FISIER_ISTORIC, mode="r", encoding="utf-8", newline="") as f:
-        cititor = csv.reader(f)
-        for rand in cititor:
-            if len(rand) == 8 and rand[0] != "nr_inmatriculare":
-                if rand[5] == data_azi:  # Compara data iesirii cu data de azi
-                    try:
-                        total += float(rand[7])
-                    except ValueError:  # Ignora randurile cu valori invalide
-                        continue
-
-    return total
-
-
 def calculeaza_incasari_totale():
     # Aduna toate sumele inregistrate in fisierul de istoric
     total = 0.0
@@ -137,7 +125,7 @@ def calculeaza_incasari_totale():
             if len(rand) == 8 and rand[0] != "nr_inmatriculare":
                 try:
                     total += float(rand[7])
-                except ValueError:
+                except ValueError:  # Ignora randurile cu valori invalide
                     continue
 
     return total
