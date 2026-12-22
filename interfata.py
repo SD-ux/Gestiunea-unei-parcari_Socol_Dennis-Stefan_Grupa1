@@ -373,8 +373,8 @@ def creeaza_aplicatie():
         # Preia si valideaza datele introduse de utilizator
         nr = e_nr.get().strip().upper()
         tip = cb_tip.get().capitalize()
-        nume_raw = e_nume.get()
-        prenume_raw = e_prenume.get()
+        nume_raw = e_nume.get().strip()
+        prenume_raw = e_prenume.get().strip()
 
         if not nr:
             messagebox.showwarning("Atentie", "Introduceti numarul de inmatriculare!")
@@ -384,8 +384,16 @@ def creeaza_aplicatie():
             messagebox.showerror("Numar invalid", "Formatul numarului de inmatriculare este invalid!")
             return
 
+        if not nume_raw:
+            messagebox.showerror("Camp gol", "Campul pentru nume este gol!")
+            return
+
         if not date.valideaza_nume_sau_prenume(nume_raw, max_cuvinte=1):
             messagebox.showwarning("Atentie", "Introduceti un nume valid!")
+            return
+
+        if not prenume_raw:
+            messagebox.showerror("Camp gol", "Campul pentru prenume este gol!")
             return
 
         if not date.valideaza_nume_sau_prenume(prenume_raw, max_cuvinte=3):
