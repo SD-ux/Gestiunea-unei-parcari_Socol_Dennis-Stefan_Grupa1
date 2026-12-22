@@ -124,7 +124,7 @@ def creeaza_aplicatie():
 
         acum = datetime.now()
         cale_fisier = filedialog.asksaveasfilename(
-            title="Salveaza datele parcarii (PDF)",
+            title="Salveaza raportul",
             defaultextension=".pdf",
             filetypes=[("Fisiere PDF", "*.pdf"), ("Toate fisierele", "*.*")],
             initialfile=f"raport_parcare_{acum.strftime('%d-%m-%Y_%H-%M')}.pdf"
