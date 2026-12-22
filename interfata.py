@@ -757,4 +757,4 @@ def creeaza_aplicatie():
     incarca_date_initiale()  # Incarca datele salvate la deschiderea aplicatiei
     actualizare_automata()  # Porneste actualizarea periodica
 
-    return root
+    return root##
