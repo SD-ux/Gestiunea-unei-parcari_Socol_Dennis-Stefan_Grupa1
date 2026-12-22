@@ -2,6 +2,7 @@ import math  # Pentru rotunjirea in sus la calculul orelor si al randurilor de p
 from datetime import datetime  # Pentru ora si data curenta si calculul duratei
 import tkinter as tk  # Biblioteca principala pentru ferestre si elemente grafice
 from tkinter import ttk, messagebox, filedialog  # Widget-uri moderne, mesaje pop-up si ferestre de salvare
+import winsound  # Pentru sunetul de avertizare pe Windows
 import date  # Conectam modulul nostru date.py
 
 # Setari generale ale parcarii - capacitatea maxima a parcarii se poate schimba
@@ -623,6 +624,18 @@ def creeaza_aplicatie():
         tk.Button(fereastra_despre, text="Închide", command=la_inchidere, width=12, bg="#e0e0e0").pack()
         stare_despre["fereastra"] = fereastra_despre
 
+    def confirma_iesire():
+        # Reda sunetul de avertizare si afiseaza pop-up-ul default Windows (cu iconita ?)
+        try:
+            winsound.MessageBeep(winsound.MB_ICONWARNING)
+        except Exception:
+            root.bell()
+
+        if messagebox.askyesno("Confirmare iesire", "Ești sigur că vrei să părăsești aplicația?"):
+            root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", confirma_iesire)
+
     # ---------------- MENIU ----------------
     meniu = tk.Menu(root)
 
@@ -630,7 +643,7 @@ def creeaza_aplicatie():
     m_fisier.add_command(label="Salvează raport", command=salveaza_raport_pdf)
     m_fisier.add_command(label="Actualizează", command=incarca_date_initiale)
     m_fisier.add_separator()
-    m_fisier.add_command(label="Ieșire", command=root.destroy)
+    m_fisier.add_command(label="Ieșire", command=confirma_iesire)
     meniu.add_cascade(label="Fișier", menu=m_fisier)
 
     m_ajutor = tk.Menu(meniu, tearoff=0)
