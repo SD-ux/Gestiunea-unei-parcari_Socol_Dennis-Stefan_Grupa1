@@ -723,7 +723,7 @@ def creeaza_aplicatie():
             ):
                 messagebox.showwarning(
                     "Atentie",
-                    "Acea persoana a fost deja introdusa!"
+                    "Aceasta persoana a fost deja introdusa!"
                 )
                 return
 
