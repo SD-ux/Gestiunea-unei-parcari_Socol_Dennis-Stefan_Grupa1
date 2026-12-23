@@ -9,14 +9,14 @@ FISIER_ISTORIC = os.path.join(BASE_DIR, "istoric_incasari.csv")  # Fisierul care
 
 
 def normalizeaza_numar_inmatriculare(nr):
-    # Scoate toate spatiile ca sa putem compara corect numerele intre ele (ex: B 111 JON == B111JON)
-    return re.sub(r"\s+", "", nr.strip().upper())
+    # Scoate toate spatiile si cratimele pentru compararea corecta a numerelor
+    return re.sub(r"[\s\-]+", "", str(nr).strip().upper())
 
 
 def valideaza_numar_inmatriculare(nr):
     # Verifica daca numarul respecta formatul: initialele judetului, cifre si litere
-    nr_curat = nr.strip().upper()  # Elimina spatiile de la capete si face literele mari
-    tipar = r"^[A-Z]{1,2}\s?(\d{1,3})\s?[A-Z]{1,3}$"
+    nr_curat = nr.strip().upper()  # Elimina spatiile de la capete si transforma literele in majuscule
+    tipar = r"^[A-Z]{1,2}(?:\s*-\s*|\s+)?(\d{1,3})(?:\s*-\s*|\s+)?[A-Z]{1,3}$"
     potrivire = re.match(tipar, nr_curat)
     if not potrivire:
         return False
@@ -85,14 +85,14 @@ def salveaza_masini_active(masini):
 
 def adauga_in_istoric(nr_inmatriculare, tip_vehicul, ora_intrare, data_intrare, ora_iesire, data_iesire, ore_taxate, suma):
     # Adauga o tranzactie finalizata la sfarsitul fisierului de istoric
-    # Verificam si daca are continut, ca sa scriem antetul si daca fisierul e gol (0 bytes)
+    # Verifica si daca fisierul are continut ca sa scrie antetul cand este gol
     fisier_exista_si_nu_e_gol = (
         os.path.exists(FISIER_ISTORIC) and os.path.getsize(FISIER_ISTORIC) > 0
     )
 
     with open(FISIER_ISTORIC, mode="a", encoding="utf-8", newline="") as f:  # Modul append adauga la final
         scriitor = csv.writer(f)
-        if not fisier_exista_si_nu_e_gol:  # Daca fisierul abia s-a creat sau e gol, scrie antetul
+        if not fisier_exista_si_nu_e_gol:  # Daca fisierul abia a fost creat sau este gol, scrie antetul
             scriitor.writerow([
                 "nr_inmatriculare", "tip_vehicul", "ora_intrare", "data_intrare",
                 "ora_iesire", "data_iesire", "ore_taxate", "suma_lei"
@@ -101,6 +101,21 @@ def adauga_in_istoric(nr_inmatriculare, tip_vehicul, ora_intrare, data_intrare, 
             nr_inmatriculare, tip_vehicul, ora_intrare, data_intrare,
             ora_iesire, data_iesire, ore_taxate, f"{suma:.2f}"
         ])
+
+
+def incarca_istoric_incasari():
+    # Citeste toate tranzactiile finalizate din fisierul de istoric
+    tranzactii = []
+    if not os.path.exists(FISIER_ISTORIC):
+        return tranzactii
+
+    with open(FISIER_ISTORIC, mode="r", encoding="utf-8", newline="") as f:
+        cititor = csv.reader(f)
+        for rand in cititor:
+            if len(rand) == 8 and rand[0] != "nr_inmatriculare":
+                tranzactii.append(rand)
+
+    return tranzactii
 
 
 def reseteaza_istoric():
@@ -116,16 +131,10 @@ def reseteaza_istoric():
 def calculeaza_incasari_totale():
     # Aduna toate sumele inregistrate in fisierul de istoric
     total = 0.0
-    if not os.path.exists(FISIER_ISTORIC):
-        return total
-
-    with open(FISIER_ISTORIC, mode="r", encoding="utf-8", newline="") as f:
-        cititor = csv.reader(f)
-        for rand in cititor:
-            if len(rand) == 8 and rand[0] != "nr_inmatriculare":
-                try:
-                    total += float(rand[7])
-                except ValueError:  # Ignora randurile cu valori invalide
-                    continue
+    for rand in incarca_istoric_incasari():
+        try:
+            total += float(rand[7])
+        except ValueError:  # Ignora randurile cu valori invalide
+            continue
 
     return total
