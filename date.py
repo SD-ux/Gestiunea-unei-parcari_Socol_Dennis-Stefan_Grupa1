@@ -40,7 +40,7 @@ def formateaza_prenume(prenume):
     return "-".join(parti)  # Le uneste prin cratima daca sunt doua sau trei
 
 
-def valideaza_nume_sau_prenume(text, max_cuvinte=1):
+def valideaza_nume_sau_prenume(text, max_cuvinte=2):
     # Verifica sa contina doar litere, spatii sau cratime si sa respecte limita de cuvinte
     text_curat = text.strip()
     if not text_curat:
