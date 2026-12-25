@@ -21,7 +21,8 @@ CAPACITATE_MAXIMA = 20
 TARIFE_ORARE = {
     "autoturism": 5.0,
     "motocicleta": 3.0,
-    "duba": 8.0
+    "duba": 8.0,
+    "camion": 10.0,
 }
 ETICHETE_TIP = {
     "autoturism": "Autoturism",
@@ -1570,7 +1571,7 @@ def creeaza_aplicatie():
         tk.Label(cadru_legenda, text="Loc ocupat", font=("Arial", 10)).pack(side=tk.LEFT, padx=(0, 20))
 
         tk.Label(cadru_legenda, text="  ", bg="#d35400", relief="solid", borderwidth=1).pack(side=tk.LEFT, padx=(0, 5))
-        tk.Label(cadru_legenda, text="Peste capacitate / duplicat", font=("Arial", 10)).pack(side=tk.LEFT)
+        tk.Label(cadru_legenda, text="Peste capacitate / Duplicat", font=("Arial", 10)).pack(side=tk.LEFT)
 
         stare_harta["fereastra"] = fereastra_harta
         stare_harta["canvas"] = canvas

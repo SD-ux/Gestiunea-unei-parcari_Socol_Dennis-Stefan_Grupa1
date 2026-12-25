@@ -7,30 +7,28 @@ Anul si grupa: Anul 1, grupa 1
 
 1. Descrierea aplicatiei:
 Aceasta aplicatie permite gestionarea activitatii unei parcari auto. Aplicatia ofera urmatoarele functionalitati:
-- Inregistrarea intrarilor si iesirilor autovehiculelor - numar de inmatriculare, numar loc alocat, data si ora (cu secunde, pentru calcul exact al duratei de stationare; compatibil si cu inregistrari vechi fara secunde si cu vechiul format CSV cu 5 coloane)
-- Inregistrarea datelor proprietarului: nume (1 singur cuvant) si prenume (1 pana la 3 cuvinte, formatate automat cu cratima), cu suport pentru diacritice romanesti (ă, â, î, ș, ț, ş, ţ) si respingerea cifrelor, simbolurilor si cratimelor la capete sau duble
-- Validarea stricta a numarului de inmatriculare (mesaj dedicat daca este gol; format 1-2 litere, 1-3 cifre nu toate zero, 1-3 litere; accepta spatii sau o singura cratima intre grupuri) si formatarea automata cu spatii (ex: B111POP sau B-111-POP devin B 111 POP)
-- Validarea campurilor goale pentru nume si prenume (afiseaza mesaje de eroare dedicate daca acestea nu sunt completate)
-- Prevenirea inregistrarilor duplicate dupa numarul de inmatriculare normalizat (indiferent de tipul vehiculului, spatii, cratime sau litere mari/mici; verificarea se face inainte de verificarea capacitatii si parcurge toate randurile din tabel):
-  * daca coincid atat numarul de inmatriculare, cat si persoana (nume si prenume), mesajul indica explicit ca ambele au fost deja introduse (precizand si tipul inregistrat daca difera)
-  * daca coincide doar numarul de inmatriculare, mesajul indica doar ca numarul de inmatriculare a fost deja introdus
-  * aceeasi persoana poate parca un alt numar de inmatriculare
+- Inregistrarea intrarilor si iesirilor autovehiculelor: numar de inmatriculare, locul alocat, data si ora (cu secunde pentru calcul exact al duratei de stationare)
+- Inregistrarea datelor proprietarului: nume si prenume si respingerea cifrelor si simbolurilor
+- Validarea numarului de inmatriculare si formatarea automata cu spatii (ex: B111POP sau B-111-POP devine B 111 POP)
+- Validarea campurilor goale pentru nume si prenume
+- Prevenirea inregistrarilor duplicate:
+  1. daca coincid atat numarul de inmatriculare, cat si persoana, mesajul indica faptul ca ambele au fost deja introduse
+  2. daca coincide doar numarul de inmatriculare, mesajul afiseaza doar ca numarul de inmatriculare a fost deja introdus
 - Selectie unica in tabel (nu permite selectarea simultana a mai multor randuri)
-- Ferestre de confirmare (Yes/No) la:
-  * intrarea vehiculului (afiseaza numarul, tipul, proprietarul si locul alocat)
-  * iesirea vehiculului (afiseaza numarul de inmatriculare, durata taxata si suma de plata)
-  * salvarea raportului PDF (anunta resetarea incasarilor la 0.00 lei inainte de scrierea fisierului)
-  * inchiderea aplicatiei (cu sunet de avertizare, atat din meniul Fisier -> Iesire, cat si din butonul X)
+- Ferestre de confirmare la:
+  1. intrarea vehiculului
+  2. iesirea vehiculului
+  3. salvarea raportului PDF
+  4. inchiderea aplicatiei
 - Mesaj de atentionare daca se apasa butonul de iesire fara a selecta un vehicul din tabel
-- Protectie prin try/except la citirea si scrierea fisierelor CSV (PermissionError, OSError, csv.Error) si citire cu utf-8-sig (compatibil si cu fisiere CSV UTF-8 salvate cu BOM din Excel): evita desincronizarea dintre tabel si fisiere la intrare/iesire (cu restaurarea fisierului activ daca scrierea in istoric esueaza), pastreaza tabelul intact la eroare de reincarcare si afiseaza "eroare CSV" la incasari in loc sa opreasca aplicatia
-- Verificarea automata a fisierului parcare_activa.csv la pornire si reincarcare: semnaleaza printr-un singur avertisment locurile peste CAPACITATE_MAXIMA, locurile duplicate, locurile invalide (gol, P0, P-2, text nenumeric pastrat fara prefixul P) si numerele de inmatriculare duplicate
-- Monitorizarea in timp real a locurilor libere si ocupate cu ajutorul unei harti a locurilor de parcare (numara vehiculele reale din tabel), cu redimensionarea automata a casutei cu numele pentru texte lungi (inclusiv gestionarea cratimelor izolate) si evidentierea cu portocaliu a locurilor peste capacitate (P25*) sau duplicate (P1!), cu afisarea tuturor vehiculelor de pe locul duplicat si a locurilor invalide in bannerul de avertizare
-- Calculul automat al tarifului de plata (rotunjit in sus la ora intreaga, minim 1 ora)
-- Evidenta si salvarea istoricului incasarilor, precum si calculul incasarilor totale cumulate
+- Protectie prin try/except la citirea si scrierea fisierelor CSV (PermissionError, OSError, csv.Error) si citire cu utf-8-sig (compatibil si cu fisierele CSV UTF-8 salvate cu BOM din Excel): evita desincronizarea dintre tabel si fisiere la intrare/iesire cu restaurarea fisierului activ daca scrierea in istoric esueaza pastrand tabelul intact la eroare de reincarcare si afiseaza "eroare CSV" la incasari in loc sa opreasca aplicatia
+- Verificarea automata a fisierului parcare_activa.csv la pornire si reincarcare: semnaleaza printr-un avertisment locurile peste CAPACITATE_MAXIMA, locurile duplicate, locurile invalide si numerele de inmatriculare duplicate
+- Monitorizarea in timp real a locurilor libere si ocupate cu ajutorul unei harti a locurilor de parcare cu redimensionarea automata a casutei cu numele pentru texte lungi si evidentierea cu portocaliu a locurilor peste capacitate (P25*) sau duplicate (P1!) si cu afisarea tuturor vehiculelor de pe locul duplicat si a locurilor invalide in bannerul de avertizare
+- Calculul automat al tarifului de plata (rotunjit in sus la ora intreaga)
+- Evidenta si salvarea istoricului incasarilor, precum si calculul incasarilor totale
 - Actualizarea automata a sumelor pentru vehiculele active la fiecare 10 secunde
-- Exportul rapoartelor in format PDF (cu incadrarea textelor lungi in celule, repetarea antetelor pe pagini noi, includerea vehiculelor active si a istoricului tranzactiilor finalizate, detectarea fonturilor cu diacritice pe Windows/Linux/macOS, escaparea caracterelor XML speciale, marcarea eventualelor sume invalide si gestionarea erorilor PermissionError/OSError)
-- Resetarea automata a incasarilor totale la 0.00 lei dupa salvarea confirmata a raportului PDF (fara pop-up suplimentar la final, dar cu avertisment daca istoricul nu poate fi golit), pastrand intacte vehiculele active si suma din "Parcare activa"
-- Titlu uniform ("Gestionarea unei parcari") in fereastra principala, raportul PDF, manualul de utilizare si fereastra Despre
+- Exportul rapoartelor in format PDF
+- Resetarea automata a incasarilor totale la 0.00 lei dupa salvarea confirmata a raportului PDF pastrand intacte vehiculele active si suma din "Parcare activa"
 - Meniu integrat cu Fisier -> Salveaza raport, Fisier -> Actualizeaza, Fisier -> Iesire si Ajutor -> Manual de utilizare, Ajutor -> Despre
 
 
@@ -72,6 +70,6 @@ Pentru a porni aplicatia, se deschide un terminal in directorul proiectului si s
 
 
 5. Setari configurabile in interfata.py:
-- TITLU_APLICATIE: titlul afisat in ferestre si in raportul PDF (implicit "Gestionarea unei parcari")
-- CAPACITATE_MAXIMA: numarul total de locuri din parcare (implicit 20)
-- TARIFE_ORARE: tariful pe ora in lei pentru fiecare tip de vehicul (implicit autoturism: 5.0, motocicleta: 3.0, duba: 8.0)
+- TITLU_APLICATIE: titlul afisat in ferestre si in raportul PDF
+- CAPACITATE_MAXIMA: numarul total de locuri din parcare
+- TARIFE_ORARE: tariful pe ora in lei pentru fiecare tip de vehicul
