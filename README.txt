@@ -7,20 +7,20 @@ Anul si grupa: Anul 1, grupa 1
 
 1. Descrierea aplicatiei:
 Aceasta aplicatie permite gestionarea activitatii unei parcari auto. Aplicatia ofera urmatoarele functionalitati:
-- Inregistrarea intrarilor si iesirilor autovehiculelor - numar de inmatriculare, numar loc alocat, data si ora (cu secunde, pentru calcul exact al duratei de stationare; compatibil si cu inregistrari vechi fara secunde si cu vechiul format CSV cu 5 coloane)
+- Inregistrarea intrarilor si iesirilor autovehiculelor - numar de inmatriculare, tipul vehiculului (autoturism, motocicleta, duba), numar loc alocat, data si ora (cu secunde, pentru calcul exact al duratei de stationare; compatibil si cu inregistrari vechi fara secunde si cu vechiul format CSV cu 5 coloane)
 - Inregistrarea datelor proprietarului: nume (1 singur cuvant) si prenume (1 pana la 3 cuvinte, formatate automat cu cratima), cu suport pentru diacritice romanesti (ă, â, î, ș, ț, ş, ţ) si respingerea cifrelor, simbolurilor si cratimelor la capete sau duble
 - Validarea stricta a numarului de inmatriculare (mesaj dedicat daca este gol; format 1-2 litere, 1-3 cifre nu toate zero, 1-3 litere; accepta spatii sau o singura cratima intre grupuri) si formatarea automata cu spatii (ex: B111POP sau B-111-POP devin B 111 POP)
 - Validarea campurilor goale pentru nume si prenume (afiseaza mesaje de eroare dedicate daca acestea nu sunt completate)
 - Prevenirea inregistrarilor duplicate dupa numarul de inmatriculare normalizat (indiferent de tipul vehiculului, spatii, cratime sau litere mari/mici; verificarea se face inainte de verificarea capacitatii si parcurge toate randurile din tabel):
-  * daca coincid atat numarul de inmatriculare, cat si persoana (nume si prenume), mesajul indica explicit ca ambele au fost deja introduse (precizand si tipul inregistrat daca difera)
-  * daca coincide doar numarul de inmatriculare, mesajul indica doar ca numarul de inmatriculare a fost deja introdus
-  * aceeasi persoana poate parca un alt numar de inmatriculare
+  - daca coincid atat numarul de inmatriculare, cat si persoana (nume si prenume), mesajul indica explicit ca ambele au fost deja introduse (precizand si tipul inregistrat daca difera)
+  - daca coincide doar numarul de inmatriculare, mesajul indica doar ca numarul de inmatriculare a fost deja introdus
+  - aceeasi persoana poate parca un alt numar de inmatriculare
 - Selectie unica in tabel (nu permite selectarea simultana a mai multor randuri)
 - Ferestre de confirmare (Yes/No) la:
-  * intrarea vehiculului (afiseaza numarul, tipul, proprietarul si locul alocat)
-  * iesirea vehiculului (afiseaza numarul de inmatriculare, durata taxata si suma de plata)
-  * salvarea raportului PDF (anunta resetarea incasarilor la 0.00 lei inainte de scrierea fisierului)
-  * inchiderea aplicatiei (cu sunet de avertizare, atat din meniul Fisier -> Iesire, cat si din butonul X)
+  - intrarea vehiculului (afiseaza numarul, tipul, proprietarul si locul alocat)
+  - iesirea vehiculului (afiseaza numarul de inmatriculare, durata taxata si suma de plata)
+  - salvarea raportului PDF (anunta resetarea incasarilor la 0.00 lei inainte de scrierea fisierului)
+  - inchiderea aplicatiei (cu sunet de avertizare, atat din meniul Fisier -> Iesire, cat si din butonul X)
 - Mesaj de atentionare daca se apasa butonul de iesire fara a selecta un vehicul din tabel
 - Protectie prin try/except la citirea si scrierea fisierelor CSV (PermissionError, OSError, csv.Error) si citire cu utf-8-sig (compatibil si cu fisiere CSV UTF-8 salvate cu BOM din Excel): evita desincronizarea dintre tabel si fisiere la intrare/iesire (cu restaurarea fisierului activ daca scrierea in istoric esueaza), pastreaza tabelul intact la eroare de reincarcare si afiseaza "eroare CSV" la incasari in loc sa opreasca aplicatia
 - Verificarea automata a fisierului parcare_activa.csv la pornire si reincarcare: semnaleaza printr-un singur avertisment locurile peste CAPACITATE_MAXIMA, locurile duplicate, locurile invalide (gol, P0, P-2, text nenumeric pastrat fara prefixul P) si numerele de inmatriculare duplicate
@@ -40,7 +40,7 @@ Aceasta aplicatie permite gestionarea activitatii unei parcari auto. Aplicatia o
 
 Biblioteci standard:
 
-- tkinter, tkinter.ttk: construirea interfetei grafice, ferestre, tabele (Treeview), liste derulante (Combobox)
+- tkinter, tkinter.ttk: construirea interfetei grafice, ferestre, tabele (Treeview), liste derulante (Combobox) (pe unele distributii Linux poate fi necesara instalarea pachetului python3-tk)
 - tkinter.font: masurarea reala a latimii textului pentru adaptarea dinamica a casutelor cu nume de pe harta
 - tkinter.messagebox: afisarea mesajelor de validare, eroare, informare si confirmare
 - tkinter.filedialog: deschiderea ferestrei de dialog pentru alegerea locatiei si numelui raportului PDF
@@ -55,23 +55,37 @@ Biblioteci standard:
 Biblioteci externe:
 
 - reportlab (inclusiv reportlab.lib.enums.TA_CENTER): generarea si formatarea rapoartelor PDF
-Pentru instalarea bibliotecii externe reportlab, se executa in terminal comanda - pip install reportlab
+Pentru instalarea bibliotecii externe reportlab, se executa in terminal comanda - pip install reportlab (sau pip3 install reportlab pe Linux/macOS)
 
 
 3. Instructiuni de rulare:
-Pentru a porni aplicatia, se deschide un terminal in directorul proiectului si se executa comanda - python main.py
+1. La prima utilizare, se instaleaza biblioteca externa reportlab: pip install reportlab (sau pip3 install reportlab).
+2. Se deschide un terminal in directorul proiectului si se executa comanda: python main.py
+   (alternativ, in functie de sistem: py main.py pe Windows sau python3 main.py pe Linux/macOS).
 
 
 4. Fisierele proiectului si datele generate automat:
+Fisiere sursa / documentatie:
 - main.py: fisierul care trebuie sa fie rulat pentru a porni aplicatia
 - interfata.py: fisierul care contine codul pentru interfata grafica, harta interactiva, logica de tarifare si exportul PDF
 - date.py: fisierul care gestioneaza validarea/normalizarea numerelor de inmatriculare, validarea/formatarea numelui si prenumelui si operatiile cu fisierele CSV (inclusiv incarcarea istoricului incasarilor)
+- README.txt: documentatia scurta a proiectului si instructiunile de rulare
+
+Date generate / actualizate automat:
 - parcare_activa.csv: fisierul care pastreaza vehiculele aflate in prezent in parcare si locurile alocate acestora (salvat in directorul proiectului)
 - istoric_incasari.csv: fisierul care pastreaza istoricul vehiculelor iesite si sumele incasate (se goleste automat la salvarea confirmata a raportului PDF)
-- README.txt: documentatia scurta a proiectului si instructiunile de rulare
+- rapoartele PDF exportate: se salveaza in locatia si sub numele alese de utilizator in fereastra de dialog
 
 
 5. Setari configurabile in interfata.py:
 - TITLU_APLICATIE: titlul afisat in ferestre si in raportul PDF (implicit "Gestionarea unei parcari")
 - CAPACITATE_MAXIMA: numarul total de locuri din parcare (implicit 20)
 - TARIFE_ORARE: tariful pe ora in lei pentru fiecare tip de vehicul (implicit autoturism: 5.0, motocicleta: 3.0, duba: 8.0)
+
+Nota: dupa modificarea acestor setari, este necesara repornirea aplicatiei pentru ca schimbarile sa se aplice.
+
+
+6. Depanare rapida:
+- Daca biblioteca reportlab nu este instalata, se ruleaza in terminal pip install reportlab (sau pip3 install reportlab).
+- Daca apar erori de scriere sau citire (PermissionError / "eroare CSV"), se verifica sa nu fie deschise fisierele parcare_activa.csv, istoric_incasari.csv sau raportul PDF in alt program (ex: Excel, viewer PDF) si sa respecte codificarea UTF-8.
+- Sunetul de avertizare la inchidere foloseste winsound pe Windows; pe Linux/macOS se foloseste automat semnalul sistem (root.bell()).
