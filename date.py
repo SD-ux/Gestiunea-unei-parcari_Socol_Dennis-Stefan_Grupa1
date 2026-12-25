@@ -107,8 +107,22 @@ def _scrie_csv_atomic(cale_fisier, antet, randuri):
 
 def parseaza_suma_valida(valoare):
     # Valideaza ca suma este un numar finit >= 0 si normalizeaza -0.0 la 0.0
+    # Respinge valorile booleene si caracterele de subliniere din siruri
+    if isinstance(valoare, bool):
+        raise ValueError("Sumă invalidă")
+    if isinstance(valoare, str):
+        text_suma = valoare.strip()
+        if not text_suma or "_" in text_suma:
+            raise ValueError("Sumă invalidă")
+        valoare_parsare = text_suma
+    elif isinstance(valoare, (bytes, bytearray)):
+        if b"_" in valoare:
+            raise ValueError("Sumă invalidă")
+        valoare_parsare = valoare
+    else:
+        valoare_parsare = valoare
     try:
-        suma_val = float(valoare)
+        suma_val = float(valoare_parsare)
     except (TypeError, ValueError) as exc:
         raise ValueError("Sumă invalidă") from exc
     if not math.isfinite(suma_val) or suma_val < 0:
@@ -128,9 +142,9 @@ def verifica_numar_inmatriculare(nr):
         return False, "Introduceți numărul de înmatriculare!"
 
     # Permite exclusiv: lipit (B123ABC), cu spatii (B 123 ABC) sau cu cratime (B-123-ABC)
-    tipar_lipit = r"^([A-Z]{1,2})(\d+)([A-Z]+)$"
-    tipar_spatii = r"^([A-Z]{1,2}) +(\d+) +([A-Z]+)$"
-    tipar_cratime = r"^([A-Z]{1,2})-(\d+)-([A-Z]+)$"
+    tipar_lipit = r"^([A-Z]{1,2})([0-9]+)([A-Z]+)$"
+    tipar_spatii = r"^([A-Z]{1,2}) +([0-9]+) +([A-Z]+)$"
+    tipar_cratime = r"^([A-Z]{1,2})-([0-9]+)-([A-Z]+)$"
 
     potrivire = (
         re.fullmatch(tipar_lipit, nr_curat)
@@ -247,30 +261,44 @@ def salveaza_masini_active(masini):
     _scrie_csv_atomic(FISIER_ACTIV, ANTET_ACTIV, masini)
 
 
-def incarca_istoric_incasari(returneaza_anomalii=False):
-    # Citeste tranzactiile finalizate cu suport utf-8-sig si semnaleaza randurile cu structura invalida
+def citeste_snapshot_istoric():
+    # Citeste continutul brut al fisierului istoric pentru detectarea modificarilor externe
+    if not os.path.exists(FISIER_ISTORIC):
+        return None
+    with open(FISIER_ISTORIC, mode="rb") as f:
+        return f.read()
+
+
+def parseaza_istoric_din_snapshot(snapshot, returneaza_anomalii=False):
+    # Parseaza tranzactiile finalizate direct din datele brute ale fisierului
     tranzactii = []
     anomalii = []
-    if not os.path.exists(FISIER_ISTORIC):
+    if snapshot is None:
         return (tranzactii, anomalii) if returneaza_anomalii else tranzactii
 
+    text = snapshot.decode("utf-8-sig")
     antet_verificat = False
-    with open(FISIER_ISTORIC, mode="r", newline="", encoding="utf-8-sig") as f:
-        reader = csv.reader(f)
-        for nr_linie, rand in enumerate(reader, start=1):
-            if not rand or all(not c.strip() for c in rand):
+    reader = csv.reader(io.StringIO(text, newline=""))
+    for nr_linie, rand in enumerate(reader, start=1):
+        if not rand or all(not c.strip() for c in rand):
+            continue
+        if not antet_verificat:
+            antet_verificat = True
+            if _este_antet_istoric(rand):
                 continue
-            if not antet_verificat:
-                antet_verificat = True
-                if _este_antet_istoric(rand):
-                    continue
-            curat = [c.strip() for c in rand]
-            if len(curat) == 8:
-                tranzactii.append(curat)
-            else:
-                anomalii.append(f"Linia {nr_linie} ({len(curat)} coloane în loc de 8)")
+        curat = [c.strip() for c in rand]
+        if len(curat) == 8:
+            tranzactii.append(curat)
+        else:
+            anomalii.append(f"Linia {nr_linie} ({len(curat)} coloane în loc de 8)")
 
     return (tranzactii, anomalii) if returneaza_anomalii else tranzactii
+
+
+def incarca_istoric_incasari(returneaza_anomalii=False):
+    # Citeste tranzactiile finalizate cu suport utf-8-sig si semnaleaza randurile cu structura invalida
+    snapshot = citeste_snapshot_istoric()
+    return parseaza_istoric_din_snapshot(snapshot, returneaza_anomalii=returneaza_anomalii)
 
 
 def adauga_in_istoric(

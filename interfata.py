@@ -93,7 +93,15 @@ def creeaza_aplicatie():
         "eroare": None,
     }
 
+    valori_randuri = {}
+
     # FUNCȚII INTERNE
+
+    def obtine_valori_rand(rand_id):
+        # Returneaza valorile originale ca siruri pentru a evita conversia automata din Treeview
+        if rand_id in valori_randuri:
+            return list(valori_randuri[rand_id])
+        return [str(v) for v in tabel.item(rand_id)["values"]]
 
     def formateaza_numar_inmatriculare(nr):
         # Formatează strict doar numerele românești valide; păstrează intacte valorile invalide din CSV
@@ -101,7 +109,7 @@ def creeaza_aplicatie():
         if not date.valideaza_numar_inmatriculare(nr_curat):
             return nr_curat
         curat = date.normalizeaza_numar_inmatriculare(nr_curat)
-        potrivire = re.fullmatch(r"^([A-Z]{1,2})(\d{1,3})([A-Z]{1,3})$", curat)
+        potrivire = re.fullmatch(r"^([A-Z]{1,2})([0-9]{1,3})([A-Z]{1,3})$", curat)
         if not potrivire:
             return nr_curat
         judet, cifre, litere = potrivire.groups()
@@ -129,7 +137,10 @@ def creeaza_aplicatie():
 
     def calculeaza_detalii_plata(rand_id, acum=None):
         # Calculează durata de staționare și suma de plată pentru rândul selectat
-        nr, tip, _nume, _prenume, ora_intrare_str, data_intrare_str, _loc = tabel.item(rand_id)["values"]
+        valori = obtine_valori_rand(rand_id)
+        if len(valori) < 7:
+            raise ValueError("Rând invalid în tabel!")
+        nr, tip, _nume, _prenume, ora_intrare_str, data_intrare_str, _loc = valori[:7]
         tip_afisat = nume_tip_afisat(tip)
 
         ora_iesire_dt = (acum if acum is not None else datetime.now()).replace(microsecond=0)
@@ -155,7 +166,7 @@ def creeaza_aplicatie():
 
         locuri_ocupate = set()
         for rand in tabel.get_children():
-            valori = tabel.item(rand)["values"]
+            valori = obtine_valori_rand(rand)
             if len(valori) >= 7:
                 _raw_loc, _loc_text, loc_numar = parseaza_numar_loc(valori[6])
                 if loc_numar is not None and loc_numar > 0:
@@ -174,7 +185,7 @@ def creeaza_aplicatie():
         nr_tip_necunoscut = 0
         referinta = (acum if acum is not None else datetime.now()).replace(microsecond=0)
         for rand in tabel.get_children():
-            valori = tabel.item(rand)["values"]
+            valori = obtine_valori_rand(rand)
             if len(valori) >= 2 and not tip_vehicul_cunoscut(valori[1]):
                 nr_tip_necunoscut += 1
             try:
@@ -269,7 +280,10 @@ def creeaza_aplicatie():
 
         # Citește istoricul înainte de salvare ca să nu genereze un raport gol la eroare CSV
         try:
-            tranzactii, anomalii_coloane = date.incarca_istoric_incasari(returneaza_anomalii=True)
+            snapshot_pre = date.citeste_snapshot_istoric()
+            tranzactii, anomalii_coloane = date.parseaza_istoric_din_snapshot(
+                snapshot_pre, returneaza_anomalii=True
+            )
         except (PermissionError, OSError, csv.Error, UnicodeDecodeError) as e:
             messagebox.showerror(
                 "Eroare la citire",
@@ -318,6 +332,67 @@ def creeaza_aplicatie():
         if optiune_reset is None:
             return
         reseteaza_dupa_salvare = bool(optiune_reset)
+
+        # Reciteste istoricul dupa inchiderea dialogurilor pentru a detecta modificari externe
+        try:
+            snapshot_pdf = date.citeste_snapshot_istoric()
+            if snapshot_pdf != snapshot_pre:
+                tranzactii, anomalii_coloane = date.parseaza_istoric_din_snapshot(
+                    snapshot_pdf, returneaza_anomalii=True
+                )
+        except (PermissionError, OSError, csv.Error, UnicodeDecodeError) as e:
+            messagebox.showerror(
+                "Eroare la citire",
+                f"Nu se poate reciti fișierul istoric_incasari.csv:\n{e}\n"
+                "Verificați dacă fișierul este deschis în altă aplicație sau salvat într-un format diferit de UTF-8."
+            )
+            return
+
+        if reseteaza_dupa_salvare and snapshot_pdf != snapshot_pre:
+            nr_sume_invalide_nou = 0
+            for tr in tranzactii:
+                try:
+                    date.parseaza_suma_valida(tr[7])
+                except ValueError:
+                    nr_sume_invalide_nou += 1
+            mesaj_modificat = (
+                "Fișierul istoric_incasari.csv a fost modificat extern în timp ce dialogurile erau deschise.\n"
+                f"Raportul actualizat conține acum {len(tranzactii)} tranzacții.\n\n"
+                "• Da — salvează raportul actualizat și resetează întreg istoricul curent\n"
+                "• Nu — salvează raportul actualizat fără resetare\n"
+                "• Anulează — oprește salvarea"
+            )
+            if nr_sume_invalide_nou > 0 or anomalii_coloane:
+                detalii_defecte_noi = []
+                if anomalii_coloane:
+                    detalii_defecte_noi.append(f"{len(anomalii_coloane)} rând(uri) cu număr invalid de coloane")
+                if nr_sume_invalide_nou > 0:
+                    detalii_defecte_noi.append(f"{nr_sume_invalide_nou} rând(uri) cu sumă invalidă")
+                mesaj_modificat += (
+                    "\n\nAtenție: istoricul actualizat conține "
+                    + " și ".join(detalii_defecte_noi)
+                    + ". Dacă alegeți „Da”, aceste rânduri vor fi șterse definitiv."
+                )
+            optiune_actualizata = messagebox.askyesnocancel("Istoric modificat extern", mesaj_modificat)
+            if optiune_actualizata is None:
+                return
+            reseteaza_dupa_salvare = bool(optiune_actualizata)
+            # Verifica daca fisierul a fost modificat din nou cat timp a fost deschis dialogul
+            try:
+                snapshot_verif = date.citeste_snapshot_istoric()
+            except (PermissionError, OSError) as e:
+                messagebox.showerror(
+                    "Eroare la citire",
+                    f"Nu se poate reciti fișierul istoric_incasari.csv:\n{e}"
+                )
+                return
+            if snapshot_verif != snapshot_pdf:
+                messagebox.showwarning(
+                    "Istoric modificat extern",
+                    "Fișierul istoric_incasari.csv a fost modificat din nou în timpul confirmării.\n"
+                    "Salvarea a fost oprită; încercați din nou."
+                )
+                return
 
         # Recapturăm momentul exact după închiderea dialogurilor ca antetul și sumele să coincidă
         acum = datetime.now()
@@ -510,7 +585,7 @@ def creeaza_aplicatie():
         randuri_tip_necunoscut = 0
 
         for rand in randuri_active:
-            valori = tabel.item(rand)["values"]
+            valori = obtine_valori_rand(rand)
             if len(valori) >= 7:
                 nr, tip, nume, prenume, ora_in, data_in, loc = valori[:7]
                 if tip_vehicul_cunoscut(tip):
@@ -700,18 +775,34 @@ def creeaza_aplicatie():
 
         if reseteaza_dupa_salvare:
             try:
-                date.reseteaza_istoric()
+                snapshot_curent = date.citeste_snapshot_istoric()
             except (PermissionError, OSError) as e:
                 messagebox.showwarning(
                     "Atenție",
-                    "Raportul PDF a fost salvat, dar istoricul încasărilor nu a putut fi resetat:\n"
+                    "Raportul PDF a fost salvat, dar istoricul încasărilor nu a putut fi verificat și nu a fost resetat:\n"
                     f"{e}\nÎnchideți fișierul istoric_incasari.csv dacă este deschis în altă aplicație."
                 )
             else:
-                messagebox.showinfo(
-                    "Raport salvat",
-                    "Raportul PDF a fost salvat, iar istoricul încasărilor a fost resetat la 0.00 lei."
-                )
+                if snapshot_curent != snapshot_pdf:
+                    messagebox.showwarning(
+                        "Atenție",
+                        "Raportul PDF a fost salvat, dar fișierul istoric_incasari.csv a fost modificat extern "
+                        "în timpul generării raportului.\nPentru a nu pierde date noi, istoricul nu a fost resetat."
+                    )
+                else:
+                    try:
+                        date.reseteaza_istoric()
+                    except (PermissionError, OSError) as e:
+                        messagebox.showwarning(
+                            "Atenție",
+                            "Raportul PDF a fost salvat, dar istoricul încasărilor nu a putut fi resetat:\n"
+                            f"{e}\nÎnchideți fișierul istoric_incasari.csv dacă este deschis în altă aplicație."
+                        )
+                    else:
+                        messagebox.showinfo(
+                            "Raport salvat",
+                            "Raportul PDF a fost salvat, iar istoricul încasărilor a fost resetat la 0.00 lei."
+                        )
             reincarca_incasari_din_disc()
             actualizeaza_statistici()
         else:
@@ -758,7 +849,7 @@ def creeaza_aplicatie():
         harta_locuri = {}
         vehicule_loc_invalid = []
         for rand in tabel.get_children():
-            valori = tabel.item(rand)["values"]
+            valori = obtine_valori_rand(rand)
             if len(valori) >= 7:
                 raw_loc, _loc_text, loc = parseaza_numar_loc(valori[6])
                 if loc is None or loc <= 0:
@@ -1017,6 +1108,7 @@ def creeaza_aplicatie():
             return
 
         tabel.delete(*tabel.get_children())
+        valori_randuri.clear()
         acum_verificare = datetime.now().replace(microsecond=0)
 
         locuri_vazute = set()
@@ -1027,6 +1119,7 @@ def creeaza_aplicatie():
         numere_duplicate = set()
         numere_invalide = []
         tipuri_necunoscute = []
+        nume_neconforme = []
         prenume_neconforme = []
         date_invalide = []
         date_viitor = []
@@ -1042,16 +1135,23 @@ def creeaza_aplicatie():
                 if not tip_vehicul_cunoscut(masina[1]):
                     tipuri_necunoscute.append(f"{masina[1] or 'gol'} ({eticheta_nr})")
 
-                masina[2] = date.formateaza_nume(str(masina[2])) if str(masina[2]).strip() else ""
+                nume_raw = str(masina[2]).strip()
+                if not nume_raw:
+                    masina[2] = ""
+                elif date.valideaza_nume_sau_prenume(nume_raw, max_cuvinte=2):
+                    masina[2] = date.formateaza_nume(nume_raw)
+                else:
+                    masina[2] = re.sub(r"\s+", " ", date.normalizeaza_diacritice(nume_raw)).strip()
+                    nume_neconforme.append(f"{masina[2]} ({eticheta_nr})")
 
                 prenume_raw = str(masina[3]).strip()
-                prenume_fmt = date.formateaza_prenume(prenume_raw)
-                if prenume_fmt is not None:
-                    masina[3] = prenume_fmt
+                if not prenume_raw:
+                    masina[3] = ""
+                elif date.valideaza_nume_sau_prenume(prenume_raw, max_cuvinte=3):
+                    masina[3] = date.formateaza_prenume(prenume_raw)
                 else:
                     masina[3] = re.sub(r"\s+", " ", date.normalizeaza_diacritice(prenume_raw)).strip()
-                    if prenume_raw:
-                        prenume_neconforme.append(f"{masina[3]} ({eticheta_nr})")
+                    prenume_neconforme.append(f"{masina[3]} ({eticheta_nr})")
 
                 try:
                     ora_intrare_dt = parseaza_data_ora_intrare(masina[4], masina[5])
@@ -1079,7 +1179,9 @@ def creeaza_aplicatie():
                         numere_duplicate.add(masina[0])
                     numere_vazute.add(nr_norm)
 
-                tabel.insert("", tk.END, values=masina)
+                rand_curat = [str(v) for v in masina]
+                rand_id = tabel.insert("", tk.END, values=rand_curat)
+                valori_randuri[rand_id] = rand_curat
 
         reincarca_incasari_din_disc()
         actualizeaza_statistici()
@@ -1099,9 +1201,13 @@ def creeaza_aplicatie():
                 f"Tipuri de vehicul necunoscute (taxate implicit cu {tarif_implicit:.2f} lei/oră): "
                 f"{', '.join(tipuri_necunoscute)}."
             )
+        if nume_neconforme:
+            avertismente.append(
+                f"Nume neconforme (păstrate normalizat în tabel): {', '.join(nume_neconforme)}."
+            )
         if prenume_neconforme:
             avertismente.append(
-                f"Prenume cu mai mult de 3 cuvinte (păstrate normalizat în tabel): {', '.join(prenume_neconforme)}."
+                f"Prenume neconforme (păstrate normalizat în tabel): {', '.join(prenume_neconforme)}."
             )
         if date_invalide:
             avertismente.append(
@@ -1223,7 +1329,9 @@ def creeaza_aplicatie():
         prenume_comparare = prenume.lower()
         loc_duplicat_nr = None
         for rand in tabel.get_children():
-            valori = tabel.item(rand)["values"]
+            valori = obtine_valori_rand(rand)
+            if len(valori) < 7:
+                continue
             nr_ex = date.normalizeaza_numar_inmatriculare(str(valori[0]))
             if nr_ex == nr_normalizat:
                 nume_ex = date.formateaza_nume(str(valori[2])).lower()
@@ -1267,7 +1375,7 @@ def creeaza_aplicatie():
         data_intrare = acum.strftime(FORMAT_DATA)
 
         rand_nou = [nr, tip, nume, prenume, ora_intrare, data_intrare, f"P{loc_liber}"]
-        masini_noi = [list(tabel.item(rand)["values"]) for rand in tabel.get_children()] + [rand_nou]
+        masini_noi = [obtine_valori_rand(rand) for rand in tabel.get_children()] + [rand_nou]
         try:
             date.salveaza_masini_active(masini_noi)
         except (PermissionError, OSError) as e:
@@ -1278,7 +1386,8 @@ def creeaza_aplicatie():
             )
             return
 
-        tabel.insert("", tk.END, values=rand_nou)
+        rand_id = tabel.insert("", tk.END, values=rand_nou)
+        valori_randuri[rand_id] = list(rand_nou)
         actualizeaza_statistici()
         actualizeaza_harta_daca_deschisa()
 
@@ -1298,7 +1407,7 @@ def creeaza_aplicatie():
             )
             return
 
-        valori_selectate = tabel.item(selectat[0])["values"]
+        valori_selectate = obtine_valori_rand(selectat[0])
         tip_raw = str(valori_selectate[1]) if len(valori_selectate) >= 2 else ""
         acum_iesire = datetime.now().replace(microsecond=0)
 
@@ -1333,9 +1442,9 @@ def creeaza_aplicatie():
         if not confirmare:
             return
 
-        masini_vechi = [list(tabel.item(rand)["values"]) for rand in tabel.get_children()]
+        masini_vechi = [obtine_valori_rand(rand) for rand in tabel.get_children()]
         masini_noi = [
-            list(tabel.item(rand)["values"])
+            obtine_valori_rand(rand)
             for rand in tabel.get_children()
             if rand != selectat[0]
         ]
@@ -1376,6 +1485,7 @@ def creeaza_aplicatie():
             return
 
         tabel.delete(selectat[0])
+        valori_randuri.pop(selectat[0], None)
         reincarca_incasari_din_disc()
         actualizeaza_statistici()
         actualizeaza_harta_daca_deschisa()
@@ -1468,6 +1578,21 @@ def creeaza_aplicatie():
         stare_harta["lbl_libere"] = lbl_libere
         stare_harta["lbl_avertisment"] = lbl_avertisment
 
+        ultimul_wrap = {"val": 880}
+
+        def actualizeaza_wrap_avertisment(event=None):
+            # Adapteaza latimea de infasurare a avertismentului la dimensiunea ferestrei
+            if event is not None and event.widget is not fereastra_harta:
+                return
+            if stare_harta["lbl_avertisment"] and stare_harta["fereastra"] and stare_harta["fereastra"].winfo_exists():
+                latime_fer = fereastra_harta.winfo_width()
+                if latime_fer > 40:
+                    nou_wrap = max(200, latime_fer - 60)
+                    if nou_wrap != ultimul_wrap["val"]:
+                        ultimul_wrap["val"] = nou_wrap
+                        stare_harta["lbl_avertisment"].config(wraplength=nou_wrap)
+
+        fereastra_harta.bind("<Configure>", actualizeaza_wrap_avertisment)
         canvas.bind("<Configure>", programeaza_redesenare_harta)
         deseneaza_harta()
 
