@@ -7,10 +7,12 @@ import shutil  # Pentru copierea sigura pe disc a fisierului istoric la adaugare
 import tempfile  # Pentru crearea fisierelor temporare in acelasi director (scriere atomica)
 import unicodedata  # Pentru normalizarea NFC/NFD si verificarea alfabetului latin
 
+# Cai absolute catre fisierele CSV din acelasi director cu scriptul
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 FISIER_ACTIV = os.path.join(BASE_DIR, "parcare_activa.csv")
 FISIER_ISTORIC = os.path.join(BASE_DIR, "istoric_incasari.csv")
 
+# Structura coloanelor (capetele de tabel) pentru cele doua fisiere CSV
 ANTET_ACTIV = [
     "nr_inmatriculare", "tip_vehicul", "nume", "prenume",
     "ora_intrare", "data_intrare", "loc"
@@ -32,6 +34,7 @@ CODURI_JUDETE_RO = frozenset({
 def elimina_diacritice(text):
     # Transforma diacriticele in litere ASCII pentru comparatii uniforme
     descompus = unicodedata.normalize("NFD", str(text))
+    # Categoria Unicode "Mn" reprezinta semnele diacritice separate dupa descompunere
     return "".join(ch for ch in descompus if unicodedata.category(ch) != "Mn")
 
 
@@ -61,6 +64,7 @@ def _curata_celula_antet(text):
 
 
 def _este_antet_activ(rand):
+    # Verifica daca randul este cap de tabel (accepta mai multe variante de scriere)
     if not rand:
         return False
     prima = _curata_celula_antet(rand[0])
@@ -71,6 +75,7 @@ def _este_antet_activ(rand):
 
 
 def _este_antet_istoric(rand):
+    # Refoloseste aceeasi verificare, ambele fisiere incepand cu coloana de inmatriculare
     return _este_antet_activ(rand)
 
 
@@ -94,10 +99,13 @@ def _scrie_csv_atomic(cale_fisier, antet, randuri):
             writer.writerow(antet)
             writer.writerows(randuri)
             f.flush()
+            # Forteaza scrierea pe disc inainte de redenumire
             os.fsync(f.fileno())
         os.replace(cale_tmp, cale_fisier)
+        # Evita stergerea in blocul finally dupa mutarea reusita
         cale_tmp = None
     finally:
+        # Sterge fisierul temporar daca apare o eroare inainte de inlocuire
         if cale_tmp and os.path.exists(cale_tmp):
             try:
                 os.remove(cale_tmp)
@@ -108,6 +116,7 @@ def _scrie_csv_atomic(cale_fisier, antet, randuri):
 def parseaza_suma_valida(valoare):
     # Valideaza ca suma este un numar finit >= 0 si normalizeaza -0.0 la 0.0
     # Respinge valorile booleene si caracterele de subliniere din siruri
+    # Verificat separat deoarece in Python bool este subclasa de int (float(True) == 1.0)
     if isinstance(valoare, bool):
         raise ValueError("Sumă invalidă")
     if isinstance(valoare, str):
@@ -198,12 +207,14 @@ def valideaza_numar_inmatriculare(nr):
 
 
 def formateaza_nume(nume):
+    # Normalizeaza diacriticele, pune initiala mare si leaga cuvintele cu cratima
     text = normalizeaza_diacritice(nume).strip()
     parti = [p.capitalize() for p in re.split(r"[\s\-]+", text) if p]
     return "-".join(parti)
 
 
 def formateaza_prenume(prenume):
+    # Formateaza prenumele (1-3 cuvinte) sau returneaza None daca nu respecta limita
     text = normalizeaza_diacritice(prenume).strip()
     parti = [p.capitalize() for p in re.split(r"[\s\-]+", text) if p]
     if len(parti) == 0 or len(parti) > 3:
@@ -212,6 +223,7 @@ def formateaza_prenume(prenume):
 
 
 def valideaza_nume_sau_prenume(text, max_cuvinte=2):
+    # Verifica regulile numelui: fara cratime la capete/duble, doar litere latine si numar permis de cuvinte
     text_curat = normalizeaza_diacritice(text).strip()
     if (
         not text_curat
@@ -240,6 +252,7 @@ def incarca_masini_active(returneaza_anomalii=False):
         for nr_linie, rand in enumerate(reader, start=1):
             if not rand or all(not c.strip() for c in rand):
                 continue
+            # Verifica doar primul rand ne-gol pentru a sari peste antet
             if not antet_verificat:
                 antet_verificat = True
                 if _este_antet_activ(rand):
@@ -278,6 +291,7 @@ def parseaza_istoric_din_snapshot(snapshot, returneaza_anomalii=False):
 
     text = snapshot.decode("utf-8-sig")
     antet_verificat = False
+    # Trateaza textul decodat ca pe un fisier in memorie pentru csv.reader
     reader = csv.reader(io.StringIO(text, newline=""))
     for nr_linie, rand in enumerate(reader, start=1):
         if not rand or all(not c.strip() for c in rand):
@@ -310,6 +324,7 @@ def adauga_in_istoric(
     director = os.path.dirname(os.path.abspath(FISIER_ISTORIC))
     os.makedirs(director, exist_ok=True)
 
+    # Serializeaza randul nou si antetul ca bytes UTF-8 inainte de a atinge discul
     buf = io.StringIO()
     csv.writer(buf).writerow([
         nr, tip, ora_intrare, data_intrare,
@@ -326,6 +341,7 @@ def adauga_in_istoric(
     if os.path.exists(FISIER_ISTORIC):
         dimensiune = os.path.getsize(FISIER_ISTORIC)
         if dimensiune > 0:
+            # Fisierele mici se citesc complet pentru a detecta cazurile cu doar BOM sau spatii
             if dimensiune <= 4096:
                 with open(FISIER_ISTORIC, mode="rb") as f_check:
                     continut = f_check.read()
@@ -337,6 +353,7 @@ def adauga_in_istoric(
                     lipseste_newline = continut[-1:] not in (b"\n", b"\r")
             else:
                 este_gol = False
+                # Pentru fisiere mari citeste doar ultimul octet ca sa detecteze lipsa newline-ului
                 with open(FISIER_ISTORIC, mode="rb") as f_check:
                     f_check.seek(-1, os.SEEK_END)
                     ultimul_octet = f_check.read(1)
@@ -357,14 +374,17 @@ def adauga_in_istoric(
             else:
                 with open(FISIER_ISTORIC, mode="rb") as f_vechi:
                     shutil.copyfileobj(f_vechi, f_tmp)
+                # Adauga terminator de linie ca randul nou sa nu se lipeasca de ultimul rand existent
                 if lipseste_newline:
                     f_tmp.write(b"\r\n")
             f_tmp.write(linie_noua_bytes)
             f_tmp.flush()
+            # Forteaza scrierea pe disc inainte de inlocuire
             os.fsync(f_tmp.fileno())
         os.replace(cale_tmp, FISIER_ISTORIC)
         cale_tmp = None
     finally:
+        # Sterge fisierul temporar ramas in caz de eroare
         if cale_tmp and os.path.exists(cale_tmp):
             try:
                 os.remove(cale_tmp)

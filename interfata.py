@@ -24,11 +24,13 @@ TARIFE_ORARE = {
     "duba": 8.0,
     "camion": 10.0,
 }
+# Denumirile afisate cu diacritice corecte pentru fiecare tip cunoscut
 ETICHETE_TIP = {
     "autoturism": "Autoturism",
     "motocicleta": "Motocicletă",
     "duba": "Dubă"
 }
+# Formate standard pentru afisarea si parsarea orei si datei
 FORMAT_ORA = "%H:%M:%S"
 FORMAT_DATA = "%d-%m-%Y"
 FORMAT_COMPLET = "%d-%m-%Y %H:%M:%S"
@@ -94,6 +96,7 @@ def creeaza_aplicatie():
         "eroare": None,
     }
 
+    # Stocheaza valorile originale ca siruri, indexate dupa id-ul randului din Treeview
     valori_randuri = {}
 
     # FUNCȚII INTERNE
@@ -150,6 +153,7 @@ def creeaza_aplicatie():
 
         ora_intrare_dt = parseaza_data_ora_intrare(ora_intrare_str, data_intrare_str)
 
+        # Evita durate negative daca data de intrare este in viitor
         secunde = max(0, (ora_iesire_dt - ora_intrare_dt).total_seconds())
         ore_taxate = max(1, math.ceil(secunde / 3600))  # Rotunjire în sus la oră întreagă, minim o oră
         tarif_ora = obtine_tarif_orar(tip)
@@ -165,6 +169,7 @@ def creeaza_aplicatie():
         if CAPACITATE_MAXIMA <= 0 or len(tabel.get_children()) >= CAPACITATE_MAXIMA:
             return None
 
+        # Colecteaza doar numerele de loc valide si pozitive deja ocupate
         locuri_ocupate = set()
         for rand in tabel.get_children():
             valori = obtine_valori_rand(rand)
@@ -173,6 +178,7 @@ def creeaza_aplicatie():
                 if loc_numar is not None and loc_numar > 0:
                     locuri_ocupate.add(loc_numar)
 
+        # Cauta primul numar liber intre 1 si CAPACITATE_MAXIMA
         for loc in range(1, CAPACITATE_MAXIMA + 1):
             if loc not in locuri_ocupate:
                 return loc
@@ -192,6 +198,7 @@ def creeaza_aplicatie():
             try:
                 detalii = calculeaza_detalii_plata(rand, acum=referinta)
                 total_activ += detalii[7]
+                # Semnaleaza vehiculele cu data de intrare in viitor (taxate cu minim o ora)
                 if parseaza_data_ora_intrare(detalii[2], detalii[3]) > referinta:
                     nr_date_viitor += 1
             except ValueError:
@@ -221,6 +228,7 @@ def creeaza_aplicatie():
         ocupate = len(tabel.get_children())
         libere = max(0, CAPACITATE_MAXIMA - ocupate)
 
+        # Afiseaza totalul incasarilor sau o avertizare in functie de starea citirii CSV
         if stare_incasari["eroare"] is not None:
             lbl_incasari_totale.config(
                 text="Încasări totale: eroare CSV",
@@ -242,6 +250,7 @@ def creeaza_aplicatie():
 
         de_incasat_active, nr_date_invalide, _nr_viitor, _nr_tip_nec = calculeaza_statistici_active()
 
+        # Evidentiaza cu rosu daca numarul de vehicule depaseste capacitatea configurata
         culoare_ocupate = "#c0392b" if ocupate > CAPACITATE_MAXIMA else "black"
         lbl_ocupate_val.config(text=f"Locuri ocupate: {ocupate} / {CAPACITATE_MAXIMA}", fg=culoare_ocupate)
         lbl_libere_val.config(text=f"Locuri libere: {libere}")
@@ -293,6 +302,7 @@ def creeaza_aplicatie():
             )
             return
 
+        # Numara cate tranzactii din istoric au suma invalida inainte de dialoguri
         nr_sume_invalide_pre = 0
         for tr in tranzactii:
             try:
@@ -300,6 +310,7 @@ def creeaza_aplicatie():
             except ValueError:
                 nr_sume_invalide_pre += 1
 
+        # Deschide fereastra de alegere a numelui si locatiei fisierului PDF
         acum = datetime.now()
         cale_fisier = filedialog.asksaveasfilename(
             title="Salvează raportul",
@@ -310,6 +321,7 @@ def creeaza_aplicatie():
         if not cale_fisier:
             return
 
+        # Construieste mesajul de confirmare pentru resetare sau pastrarea istoricului
         mesaj_reset = (
             "Doriți să resetați istoricul încasărilor la 0.00 lei după salvarea raportului?\n\n"
             "• Da — salvează raportul și resetează încasările\n"
@@ -349,6 +361,7 @@ def creeaza_aplicatie():
             )
             return
 
+        # Daca istoricul s-a schimbat extern si s-a cerut resetare, cere o noua confirmare
         if reseteaza_dupa_salvare and snapshot_pdf != snapshot_pre:
             nr_sume_invalide_nou = 0
             for tr in tranzactii:
@@ -407,6 +420,7 @@ def creeaza_aplicatie():
             font_normal = "FontRO"
             font_bold = "FontRO-Bold"
         else:
+            # Cauta perechi de fonturi TrueType disponibile pe Windows, Linux sau macOS
             variante_fonturi = [
                 (
                     os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "arial.ttf"),
@@ -446,9 +460,11 @@ def creeaza_aplicatie():
         are_diacritice = (font_normal == "FontRO")
 
         def text_pdf(text):
+            # Pastreaza diacriticele daca fontul le suporta, altfel le elimina
             return str(text) if are_diacritice else elimina_diacritice(text)
 
         def linie_sumar(eticheta, valoare):
+            # Creeaza un rand cu eticheta boldata si valoare escapata XML pentru tabelul de sumar
             return [
                 Paragraph(
                     f"<b>{escape(text_pdf(eticheta))}</b> {escape(text_pdf(valoare))}",
@@ -456,6 +472,7 @@ def creeaza_aplicatie():
                 )
             ]
 
+        # Configureaza documentul PDF pe format A4 cu margini fixe
         doc = SimpleDocTemplate(
             cale_fisier, pagesize=A4,
             leftMargin=40, rightMargin=40, topMargin=50, bottomMargin=50
@@ -512,6 +529,7 @@ def creeaza_aplicatie():
 
                 self.restoreState()
 
+        # Defineste stilurile de text pentru titlu, sectiuni si celulele tabelelor
         stiluri = getSampleStyleSheet()
         stil_titlu = ParagraphStyle("TitluRO", parent=stiluri["Title"], fontName=font_bold)
         stil_sectiune = ParagraphStyle(
@@ -527,6 +545,7 @@ def creeaza_aplicatie():
             fontSize=7.5, leading=9, alignment=TA_CENTER
         )
 
+        # Returneaza celule Paragraph cu text escapat XML
         def celula_antet(text):
             return Paragraph(escape(text_pdf(text)), stil_antet)
 
@@ -585,6 +604,7 @@ def creeaza_aplicatie():
         randuri_data_viitor = 0
         randuri_tip_necunoscut = 0
 
+        # Calculeaza sumele curente si marcheaza anomaliile pentru fiecare vehicul activ
         for rand in randuri_active:
             valori = obtine_valori_rand(rand)
             if len(valori) >= 7:
@@ -631,6 +651,7 @@ def creeaza_aplicatie():
             ("TOPPADDING", (0, 0), (-1, -1), 5),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
         ]
+        # Uneste celulele pe un singur rand daca nu exista vehicule active
         if not randuri_active:
             stil_tabel.append(("SPAN", (0, 1), (-1, 1)))
         tabel_pdf.setStyle(TableStyle(stil_tabel))
@@ -653,6 +674,7 @@ def creeaza_aplicatie():
 
         incasari_totale = 0.0
         randuri_sume_invalide = 0
+        # Parcurge tranzactiile finalizate si aduna doar sumele valide
         for tr in tranzactii:
             nr_t, tip_t, ora_in_t, data_in_t, ora_out_t, data_out_t, ore_t, suma_t = tr
             try:
@@ -688,6 +710,7 @@ def creeaza_aplicatie():
             ("TOPPADDING", (0, 0), (-1, -1), 5),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
         ]
+        # Uneste celulele pe un singur rand daca istoricul este gol
         if not tranzactii:
             stil_istoric.append(("SPAN", (0, 1), (-1, 1)))
         tabel_istoric.setStyle(TableStyle(stil_istoric))
@@ -708,6 +731,7 @@ def creeaza_aplicatie():
             linie_sumar("Încasări totale:", f"{incasari_totale:.2f} lei"),
             linie_sumar("Parcare activă:", f"{de_incasat_active:.2f} lei"),
         ]
+        # Adauga avertismente in sumar pentru orice anomalii intalnite in date
         if randuri_data_invalida > 0:
             date_sumar.append(
                 linie_sumar(
@@ -755,6 +779,7 @@ def creeaza_aplicatie():
         ]))
         elemente.append(KeepTogether([tabel_sumar]))
 
+        # Genereaza fisierul PDF pe disc si gestioneaza eventualele erori de scriere
         try:
             doc.build(elemente, canvasmaker=NumberedCanvas)
         except PermissionError:
@@ -774,6 +799,7 @@ def creeaza_aplicatie():
             )
             return
 
+        # Reseteaza istoricul doar daca fisierul nu a fost modificat intre timp in exterior
         if reseteaza_dupa_salvare:
             try:
                 snapshot_curent = date.citeste_snapshot_istoric()
@@ -807,6 +833,7 @@ def creeaza_aplicatie():
             reincarca_incasari_din_disc()
             actualizeaza_statistici()
         else:
+            # Raport informativ: reincarca statisticile fara a sterge istoricul
             reincarca_incasari_din_disc()
             actualizeaza_statistici()
             messagebox.showinfo(
@@ -815,6 +842,7 @@ def creeaza_aplicatie():
             )
 
     def anuleaza_redesenare_programata():
+        # Anuleaza orice redesenare amanata a hartii aflata inca in asteptare
         if stare_harta["after_redesenare"] is not None:
             try:
                 root.after_cancel(stare_harta["after_redesenare"])
@@ -823,6 +851,7 @@ def creeaza_aplicatie():
             stare_harta["after_redesenare"] = None
 
     def _executa_redesenare_programata():
+        # Curata handle-ul temporizatorului si declanseaza redesenarea efectiva a hartii
         stare_harta["after_redesenare"] = None
         deseneaza_harta()
 
@@ -847,6 +876,7 @@ def creeaza_aplicatie():
             }
         fonturi_nume = stare_harta["fonturi_nume"]
 
+        # Grupeaza vehiculele active pe numarul locului si separa locurile invalide
         harta_locuri = {}
         vehicule_loc_invalid = []
         for rand in tabel.get_children():
@@ -860,6 +890,7 @@ def creeaza_aplicatie():
                     (str(valori[0]), str(valori[2]), str(valori[3]))
                 )
 
+        # Construieste lista locurilor afisate (1..CAPACITATE_MAXIMA plus eventualele locuri peste limita)
         locuri_afisate = list(range(1, max(0, CAPACITATE_MAXIMA) + 1))
         locuri_peste_limita = sorted(loc for loc in harta_locuri if loc > CAPACITATE_MAXIMA)
         locuri_duplicate = sorted(loc for loc, lista in harta_locuri.items() if len(lista) > 1)
@@ -872,6 +903,7 @@ def creeaza_aplicatie():
         stare_harta["lbl_ocupate"].config(text=f"Locuri ocupate: {nr_ocupate}")
         stare_harta["lbl_libere"].config(text=f"Locuri libere: {nr_libere}")
 
+        # Aduna mesajele de avertisment afisate deasupra hartii
         mesaje_avertisment = []
         if locuri_peste_limita:
             lista_txt = ", ".join(f"P{loc}" for loc in locuri_peste_limita)
@@ -890,6 +922,7 @@ def creeaza_aplicatie():
         if total_locuri_afisate == 0:
             return
 
+        # Alege un numar de coloane echilibrat in functie de numarul total de locuri
         if total_locuri_afisate <= 5:
             coloane = max(1, total_locuri_afisate)
         elif total_locuri_afisate <= 25:
@@ -903,6 +936,7 @@ def creeaza_aplicatie():
 
         randuri = math.ceil(total_locuri_afisate / coloane)
 
+        # Calculeaza dimensiunile de baza ale dreptunghiurilor si spatierea dintre ele
         latime_tinta = 880
         inaltime_tinta = 540
         spatiu_gap_x = 12 if coloane >= 7 else 22
@@ -921,6 +955,7 @@ def creeaza_aplicatie():
         font_nume_size = 7
 
         def imparte_text_pe_latime(text, max_px, font_obj):
+            # Imparte un text pe mai multe linii astfel incat sa incapa in latimea reala in pixeli
             text = text.strip()
             if not text:
                 return []
@@ -947,6 +982,7 @@ def creeaza_aplicatie():
                 else:
                     if linie_curenta:
                         linii.append(linie_curenta)
+                    # Sparge cuvintele prea lungi caracter cu caracter daca depasesc singure latimea celulei
                     if font_obj.measure(seg) > max_px:
                         bucata = ""
                         for ch in seg:
@@ -963,6 +999,7 @@ def creeaza_aplicatie():
                 linii.append(linie_curenta)
             return linii
 
+        # Pregateste textele infasurate si calculeaza inaltimea necesara a fiecarui rand
         max_latime_text = max(24, latime - 8)
         inaltimi_nume_rand = [inaltime_nume_baza] * randuri
         text_persoana_per_loc = {}
@@ -981,12 +1018,14 @@ def creeaza_aplicatie():
                 linii_prenume = imparte_text_pe_latime(prenume_p, max_latime_text, fonturi_nume[marime])
                 toate_linii = linii_nume + linii_prenume
 
+                # Pentru un singur vehicul, reduce fontul la 6 daca textul depaseste 3 linii
                 if len(toate_linii) > 3 and marime > 6:
                     marime = 6
                     linii_nume = imparte_text_pe_latime(nume_p, max_latime_text, fonturi_nume[marime])
                     linii_prenume = imparte_text_pe_latime(prenume_p, max_latime_text, fonturi_nume[marime])
                     toate_linii = linii_nume + linii_prenume
             else:
+                # Pentru locuri duplicate, afiseaza toate vehiculele ocupante cu font de 6
                 marime = 6
                 toate_linii = []
                 for nr_a, nume_a, prenume_a in persoane:
@@ -1003,6 +1042,7 @@ def creeaza_aplicatie():
             text_persoana_per_loc[numar_loc] = "\n".join(toate_linii)
             font_nume_per_loc[numar_loc] = marime
 
+        # Calculeaza coordonatele verticale de start ale fiecarui rand si dimensiunea grilei
         inaltimi_totale_rand = [
             inaltime_loc_baza + inaltime_nr_baza + h_nume
             for h_nume in inaltimi_nume_rand
@@ -1015,6 +1055,7 @@ def creeaza_aplicatie():
         latime_grila = coloane * latime + (coloane - 1) * spatiu_gap_x
         inaltime_grila = sum(inaltimi_totale_rand) + (randuri - 1) * spatiu_gap_y
 
+        # Citeste dimensiunea curenta a canvasului pentru centrarea grilei
         latime_canvas = canvas.winfo_width()
         inaltime_canvas = canvas.winfo_height()
         if latime_canvas <= 1 or inaltime_canvas <= 1:
@@ -1027,6 +1068,7 @@ def creeaza_aplicatie():
 
         offset_y = max(0, (ch - inaltime_grila) / 2) - margine
 
+        # Deseneaza fiecare loc impartit in 3 zone: eticheta loc, numar auto, proprietar
         for i, numar_loc in enumerate(locuri_afisate):
             rand = i // coloane
             col = i % coloane
@@ -1045,6 +1087,7 @@ def creeaza_aplicatie():
             este_ocupat = numar_loc in harta_locuri
             este_peste_limita = numar_loc > CAPACITATE_MAXIMA
             este_duplicat = este_ocupat and len(harta_locuri[numar_loc]) > 1
+            # Alege culoarea si marcajul (* peste capacitate, ! duplicat)
             if este_peste_limita and este_duplicat:
                 culoare = "#d35400"
                 eticheta_loc = f"P{numar_loc}*!"
@@ -1085,9 +1128,11 @@ def creeaza_aplicatie():
                     justify="center"
                 )
 
+        # Actualizeaza zona de derulare pentru barele de scroll
         canvas.config(scrollregion=(0, 0, cw, max(ch, inaltime_grila + 2 * margine)))
 
     def actualizeaza_harta_daca_deschisa():
+        # Forteaza redesenarea imediata a hartii daca fereastra secundara este deschisa
         if stare_harta["fereastra"] and stare_harta["fereastra"].winfo_exists():
             anuleaza_redesenare_programata()
             deseneaza_harta()
@@ -1108,10 +1153,12 @@ def creeaza_aplicatie():
             )
             return
 
+        # Curata tabelul si cache-ul local inainte de a reincarca randurile
         tabel.delete(*tabel.get_children())
         valori_randuri.clear()
         acum_verificare = datetime.now().replace(microsecond=0)
 
+        # Liste si multimi pentru colectarea anomaliilor gasite la validarea randurilor
         locuri_vazute = set()
         locuri_peste_capacitate = set()
         locuri_duplicate = set()
@@ -1136,6 +1183,7 @@ def creeaza_aplicatie():
                 if not tip_vehicul_cunoscut(masina[1]):
                     tipuri_necunoscute.append(f"{masina[1] or 'gol'} ({eticheta_nr})")
 
+                # Valideaza si normalizeaza numele si prenumele sau le semnaleaza daca sunt neconforme
                 nume_raw = str(masina[2]).strip()
                 if not nume_raw:
                     masina[2] = ""
@@ -1154,6 +1202,7 @@ def creeaza_aplicatie():
                     masina[3] = re.sub(r"\s+", " ", date.normalizeaza_diacritice(prenume_raw)).strip()
                     prenume_neconforme.append(f"{masina[3]} ({eticheta_nr})")
 
+                # Verifica validitatea datei si orei de intrare si daca sunt in viitor
                 try:
                     ora_intrare_dt = parseaza_data_ora_intrare(masina[4], masina[5])
                     if ora_intrare_dt > acum_verificare:
@@ -1161,6 +1210,7 @@ def creeaza_aplicatie():
                 except ValueError:
                     date_invalide.append(f"{eticheta_nr} ({masina[5]} {masina[4]})")
 
+                # Normalizeaza codul locului si detecteaza duplicatele, locurile invalide sau peste limita
                 raw_loc, _loc_text, loc_numar = parseaza_numar_loc(masina[6])
                 if loc_numar is not None and loc_numar > 0:
                     masina[6] = f"P{loc_numar}"
@@ -1174,6 +1224,7 @@ def creeaza_aplicatie():
                     loc_eticheta_err = raw_loc if raw_loc else "gol"
                     locuri_invalide.append(f"{loc_eticheta_err} ({eticheta_nr})")
 
+                # Semnaleaza numerele de inmatriculare duplicate in fisier
                 nr_norm = date.normalizeaza_numar_inmatriculare(masina[0])
                 if nr_norm:
                     if nr_norm in numere_vazute:
@@ -1188,6 +1239,7 @@ def creeaza_aplicatie():
         actualizeaza_statistici()
         actualizeaza_harta_daca_deschisa()
 
+        # Construieste lista finala de avertismente pentru anomaliile din cele doua fisiere CSV
         if anomalii_active:
             avertismente.append(
                 f"Rânduri omise din parcare_activa.csv: {', '.join(anomalii_active)}."
@@ -1253,6 +1305,7 @@ def creeaza_aplicatie():
                     f"Sume invalide excluse din totalul încasărilor: {stare_incasari['sume_invalide']} rând(uri)."
                 )
 
+        # Afiseaza avertismentul cu o mica intarziere ca fereastra principala sa se incarce mai intai
         if avertismente:
             mesaj_avert = "Probleme detectate în fișierele CSV:\n\n" + "\n".join(avertismente)
             root.after(
@@ -1269,6 +1322,7 @@ def creeaza_aplicatie():
             )
             return
 
+        # Valideaza selectia tipului, numarul de inmatriculare, numele si prenumele
         nr_raw = e_nr.get().strip().upper()
         tip_raw = cb_tip.get().strip()
         if not tip_raw:
@@ -1318,6 +1372,7 @@ def creeaza_aplicatie():
             e_prenume.focus_set()
             return
 
+        # Normalizeaza numele si prenumele inainte de verificarea duplicatelor
         nume = date.formateaza_nume(nume_raw)
         prenume = date.formateaza_prenume(prenume_raw)
         if prenume is None:
@@ -1356,11 +1411,13 @@ def creeaza_aplicatie():
             e_nr.focus_set()
             return
 
+        # Verifica daca exista un loc liber disponibil in parcare
         loc_liber = gaseste_primul_loc_liber()
         if loc_liber is None:
             messagebox.showerror("Parcare plină", "Nu mai există locuri disponibile în parcare!")
             return
 
+        # Solicita confirmarea utilizatorului inainte de a salva intrarea
         confirmare = messagebox.askyesno(
             "Confirmare intrare",
             f"Confirmi intrarea vehiculului {nr}?\n"
@@ -1371,6 +1428,7 @@ def creeaza_aplicatie():
         if not confirmare:
             return
 
+        # Salveaza lista actualizata pe disc inainte de a insera randul in interfata
         acum = datetime.now()
         ora_intrare = acum.strftime(FORMAT_ORA)
         data_intrare = acum.strftime(FORMAT_DATA)
@@ -1412,6 +1470,7 @@ def creeaza_aplicatie():
         tip_raw = str(valori_selectate[1]) if len(valori_selectate) >= 2 else ""
         acum_iesire = datetime.now().replace(microsecond=0)
 
+        # Calculeaza durata taxata si suma de plata pentru vehiculul selectat
         try:
             (
                 nr, tip, ora_intrare_str, data_intrare_str,
@@ -1428,6 +1487,7 @@ def creeaza_aplicatie():
             f"Durata taxată: {ore_taxate} {eticheta_ora}\n"
             f"Suma de plată: {suma_plata:.2f} lei"
         )
+        # Adauga avertismente in confirmare daca tipul este necunoscut sau intrarea e in viitor
         if not tip_vehicul_cunoscut(tip_raw):
             mesaj_confirmare += (
                 f"\n\nAtenție: tipul „{tip}” nu este în TARIFE_ORARE "
@@ -1443,6 +1503,7 @@ def creeaza_aplicatie():
         if not confirmare:
             return
 
+        # Salveaza starea anterioara pentru a putea reveni in caz de eroare la scrierea istoricului
         masini_vechi = [obtine_valori_rand(rand) for rand in tabel.get_children()]
         masini_noi = [
             obtine_valori_rand(rand)
@@ -1450,6 +1511,7 @@ def creeaza_aplicatie():
             if rand != selectat[0]
         ]
 
+        # Scoate vehiculul din lista activa pe disc
         try:
             date.salveaza_masini_active(masini_noi)
         except (PermissionError, OSError) as e:
@@ -1460,6 +1522,7 @@ def creeaza_aplicatie():
             )
             return
 
+        # Adauga tranzactia in istoric; daca esueaza, incearca restaurarea fisierului activ
         try:
             date.adauga_in_istoric(
                 nr, tip, ora_intrare_str, data_intrare_str,
@@ -1485,6 +1548,7 @@ def creeaza_aplicatie():
             )
             return
 
+        # Actualizeaza tabelul, statisticile si harta dupa salvarea reusita pe disc
         tabel.delete(selectat[0])
         valori_randuri.pop(selectat[0], None)
         reincarca_incasari_din_disc()
@@ -1505,6 +1569,7 @@ def creeaza_aplicatie():
         fereastra_harta.minsize(600, 380)
 
         def la_inchidere():
+            # Elibereaza referintele si anuleaza redesenarea programata la inchiderea ferestrei
             anuleaza_redesenare_programata()
             stare_harta["fereastra"] = None
             stare_harta["canvas"] = None
@@ -1518,6 +1583,7 @@ def creeaza_aplicatie():
 
         tk.Label(fereastra_harta, text="Parcare", font=("Arial", 16, "bold")).pack(pady=(10, 4))
 
+        # Zonele de status pentru numarul de locuri ocupate, libere si avertismente
         cadru_status = tk.Frame(fereastra_harta)
         cadru_status.pack(pady=(0, 4))
 
@@ -1533,6 +1599,7 @@ def creeaza_aplicatie():
         )
         lbl_avertisment.pack(pady=(0, 4), padx=10)
 
+        # Canvas cu bare de derulare verticala si orizontala pentru harti mari
         cadru_canvas = tk.Frame(fereastra_harta)
         cadru_canvas.pack(fill=tk.BOTH, expand=True, padx=12, pady=4)
 
@@ -1561,6 +1628,7 @@ def creeaza_aplicatie():
         fereastra_harta.bind("<Button-4>", deruleaza_cu_rotita)
         fereastra_harta.bind("<Button-5>", deruleaza_cu_rotita)
 
+        # Legenda culorilor pentru starile locurilor de parcare
         cadru_legenda = tk.Frame(fereastra_harta)
         cadru_legenda.pack(pady=8)
 
@@ -1573,6 +1641,7 @@ def creeaza_aplicatie():
         tk.Label(cadru_legenda, text="  ", bg="#d35400", relief="solid", borderwidth=1).pack(side=tk.LEFT, padx=(0, 5))
         tk.Label(cadru_legenda, text="Peste capacitate / Duplicat", font=("Arial", 10)).pack(side=tk.LEFT)
 
+        # Salveaza referintele ferestrei in dictionarul de stare partajat
         stare_harta["fereastra"] = fereastra_harta
         stare_harta["canvas"] = canvas
         stare_harta["lbl_ocupate"] = lbl_ocupate
@@ -1593,6 +1662,7 @@ def creeaza_aplicatie():
                         ultimul_wrap["val"] = nou_wrap
                         stare_harta["lbl_avertisment"].config(wraplength=nou_wrap)
 
+        # Programeaza redesenarea la redimensionare si efectueaza desenarea initiala
         fereastra_harta.bind("<Configure>", actualizeaza_wrap_avertisment)
         canvas.bind("<Configure>", programeaza_redesenare_harta)
         deseneaza_harta()
@@ -1609,6 +1679,7 @@ def creeaza_aplicatie():
         fereastra_ajutor.minsize(500, 380)
 
         def la_inchidere():
+            # Reseteaza referinta la inchiderea ferestrei de ajutor
             stare_ajutor["fereastra"] = None
             fereastra_ajutor.destroy()
 
@@ -1624,6 +1695,7 @@ def creeaza_aplicatie():
         cadru_text = tk.Frame(fereastra_ajutor)
         cadru_text.pack(fill=tk.BOTH, expand=True, padx=14, pady=6)
 
+        # Configurare zona de text read-only cu scrollbar si stiluri pentru titluri
         text_ajutor = tk.Text(
             cadru_text, wrap=tk.WORD, font=("Arial", 10),
             padx=12, pady=10, bg="#f8f9fa", relief="solid", borderwidth=1
@@ -1636,6 +1708,7 @@ def creeaza_aplicatie():
         text_ajutor.tag_configure("titlu", font=("Arial", 11, "bold"), foreground="#2980b9", spacing1=8, spacing3=3)
         text_ajutor.tag_configure("normal", font=("Arial", 10), spacing3=4)
 
+        # Construieste sirul cu tarifele curente direct din dictionarul TARIFE_ORARE
         text_tarife = ", ".join(
             f"{nume_tip_afisat(tip)} {tarif:.2f} lei/oră"
             for tip, tarif in TARIFE_ORARE.items()
@@ -1670,6 +1743,7 @@ def creeaza_aplicatie():
                 "• Vehiculele aflate în parcare nu sunt afectate la salvarea raportului.\n"
             )),
         ]
+        # Insereaza sectiunile manualului si blocheaza editarea textului
         for tag, paragraf in continut:
             text_ajutor.insert(tk.END, paragraf, tag)
         text_ajutor.config(state=tk.DISABLED)
@@ -1689,6 +1763,7 @@ def creeaza_aplicatie():
         fereastra_despre.resizable(False, False)
 
         def la_inchidere():
+            # Reseteaza referinta la inchiderea ferestrei Despre
             stare_despre["fereastra"] = None
             fereastra_despre.destroy()
 
@@ -1705,6 +1780,7 @@ def creeaza_aplicatie():
         stare_despre["fereastra"] = fereastra_despre
 
     def confirma_iesire():
+        # Emite un sunet de avertizare si cere confirmarea inainte de inchiderea aplicatiei
         if winsound is not None:
             try:
                 winsound.MessageBeep(winsound.MB_ICONWARNING)
@@ -1722,6 +1798,7 @@ def creeaza_aplicatie():
     # MENIU
     meniu = tk.Menu(root)
 
+    # Meniul Fisier cu actiuni de raportare, reincarcare si iesire
     m_fisier = tk.Menu(meniu, tearoff=0)
     m_fisier.add_command(label="Salvează raport", command=salveaza_raport_pdf)
     m_fisier.add_command(label="Actualizează", command=incarca_date_initiale)
@@ -1729,6 +1806,7 @@ def creeaza_aplicatie():
     m_fisier.add_command(label="Ieșire", command=confirma_iesire)
     meniu.add_cascade(label="Fișier", menu=m_fisier)
 
+    # Meniul Ajutor cu manualul si informatiile despre aplicatie
     m_ajutor = tk.Menu(meniu, tearoff=0)
     m_ajutor.add_command(label="Manual de utilizare", command=deschide_manual_ajutor)
     m_ajutor.add_separator()
@@ -1746,6 +1824,7 @@ def creeaza_aplicatie():
     e_nr.grid(row=0, column=1, padx=4, pady=2)
 
     tk.Label(cadru_intrare, text="Tip vehicul:").grid(row=0, column=2, sticky="w", padx=4, pady=2)
+    # Lista derulanta readonly populata cu denumirile afisate ale tipurilor din TARIFE_ORARE
     valori_tip = [nume_tip_afisat(tip) for tip in TARIFE_ORARE.keys()]
     cb_tip = ttk.Combobox(
         cadru_intrare,
@@ -1786,6 +1865,7 @@ def creeaza_aplicatie():
         selectmode="browse",
         height=12
     )
+    # Defineste titlurile si latimile coloanelor pentru vehiculele active
     tabel.heading("nr", text="Număr înmatriculare")
     tabel.heading("tip", text="Tip vehicul")
     tabel.heading("nume", text="Nume")
@@ -1819,6 +1899,7 @@ def creeaza_aplicatie():
         cadru_jos, text="Hartă parcare", command=arata_harta_parcare, bg="#cce5ff", width=20, height=2
     ).pack(side=tk.LEFT, padx=12)
 
+    # Panoul cu indicatori din coltul dreapta-jos, cu bordura neagra de 1px intre celule
     cadru_stats = tk.Frame(cadru_jos, bg="black")
     cadru_stats.pack(side=tk.RIGHT)
 
@@ -1846,6 +1927,7 @@ def creeaza_aplicatie():
     )
     lbl_de_incasat.grid(row=1, column=1, padx=(0, 1), pady=(0, 1), sticky="ew")
 
+    # Incarca datele din CSV la pornire si porneste actualizarea automata la 10 secunde
     incarca_date_initiale()
     e_nr.focus_set()  # Cursor pregătit direct pe câmpul de număr la pornire
     root.after(10000, actualizare_automata)
