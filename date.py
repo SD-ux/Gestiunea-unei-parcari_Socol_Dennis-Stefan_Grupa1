@@ -259,9 +259,6 @@ def incarca_masini_active(returneaza_anomalii=False):
             curat = [c.strip() for c in rand]
             if len(curat) == 7:
                 masini.append(curat)
-            elif len(curat) == 5:
-                # Compatibilitate cu formatul vechi fara nume si prenume
-                masini.append([curat[0], curat[1], "", "", curat[2], curat[3], curat[4]])
             else:
                 anomalii.append(f"Linia {nr_linie} ({len(curat)} coloane în loc de 7)")
 
