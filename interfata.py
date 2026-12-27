@@ -412,7 +412,7 @@ def creeaza_aplicatie():
         acum = datetime.now()
         acum_referinta = acum.replace(microsecond=0)
 
-        # Căutăm un font din sistem cu diacritice românești, altfel folosim Helvetica cu fallback ASCII
+        # Căutăm un font din sistem cu diacritice, altfel folosim Helvetica cu fallback ASCII
         font_normal = "Helvetica"
         font_bold = "Helvetica-Bold"
         fonturi_inregistrate = pdfmetrics.getRegisteredFontNames()
