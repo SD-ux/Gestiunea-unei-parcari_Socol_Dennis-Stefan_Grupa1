@@ -592,8 +592,8 @@ def creeaza_aplicatie():
             celula_antet("Tip vehicul"),
             celula_antet("Nume"),
             celula_antet("Prenume"),
-            celula_antet("Ora intrare"),
-            celula_antet("Data intrare"),
+            celula_antet("Oră intrare"),
+            celula_antet("Dată intrare"),
             celula_antet("Loc"),
             celula_antet("Sumă"),
         ]]
