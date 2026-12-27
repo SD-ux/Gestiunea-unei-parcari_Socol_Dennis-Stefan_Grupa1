@@ -664,10 +664,10 @@ def creeaza_aplicatie():
         date_istoric = [[
             celula_antet("Nr. înmatriculare"),
             celula_antet("Tip vehicul"),
-            celula_antet("Ora intrare"),
-            celula_antet("Data intrare"),
-            celula_antet("Ora ieșire"),
-            celula_antet("Data ieșire"),
+            celula_antet("Oră intrare"),
+            celula_antet("Dată intrare"),
+            celula_antet("Oră ieșire"),
+            celula_antet("Dată ieșire"),
             celula_antet("Ore taxate"),
             celula_antet("Sumă"),
         ]]
