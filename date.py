@@ -39,8 +39,7 @@ def elimina_diacritice(text):
 
 
 def normalizeaza_diacritice(text):
-    # Normalizeaza mai intai secventele NFD (ex. s + virgula combinata) in NFC,
-    # apoi inlocuieste sedilele vechi (ş, ţ) cu virgulele standard romanesti (ș, ț)
+    # Aduce textul la forma Unicode standard (NFC) si uniformizeaza caracterele echivalente
     compus = unicodedata.normalize("NFC", str(text))
     return (
         compus
@@ -52,7 +51,7 @@ def normalizeaza_diacritice(text):
 
 
 def _este_litera_latina(ch):
-    # Accepta doar litere din alfabetul latin (inclusiv diacritice romanesti si europene)
+    # Accepta doar litere din alfabetul latin
     return ch.isalpha() and unicodedata.name(ch, "").startswith("LATIN ")
 
 
