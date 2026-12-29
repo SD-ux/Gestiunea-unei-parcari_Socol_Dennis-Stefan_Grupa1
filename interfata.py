@@ -28,7 +28,8 @@ TARIFE_ORARE = {
 ETICHETE_TIP = {
     "autoturism": "Autoturism",
     "motocicleta": "Motocicletă",
-    "duba": "Dubă"
+    "duba": "Dubă",
+    "camion": "Camion"
 }
 # Formate standard pentru afisarea si parsarea orei si datei
 FORMAT_ORA = "%H:%M:%S"
