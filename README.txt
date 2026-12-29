@@ -1,86 +1,84 @@
 ----------------------------------------------------------------------------------------------------------------------------------
-Proiect: Gestionarea unei parcari
-Numele si prenumele studentului: Socol Dennis-Stefan
-Anul si grupa: Anul 1, grupa 1
+Proiect: Gestionarea unei parcări
+Numele și prenumele studentului: Socol Dennis-Ștefan
+Anul și grupa: Anul 1, grupa 1
 ----------------------------------------------------------------------------------------------------------------------------------
 
 
-1. Descrierea aplicatiei:
-Aceasta aplicatie permite gestionarea activitatii unei parcari auto. Aplicatia ofera urmatoarele functionalitati:
-- Inregistrarea intrarilor si iesirilor autovehiculelor: numar de inmatriculare, locul alocat, data si ora (cu secunde pentru calcul exact al duratei de stationare)
-- Inregistrarea datelor proprietarului: nume si prenume si respingerea cifrelor si simbolurilor (1-2 cuvinte pentru nume, 1-3 cuvinte pentru prenume, doar litere latine inclusiv diacritice, fara cratime la capete sau duble, cu normalizare automata a majusculelor, diacriticelor s/t si unirii cu cratima)
-- Validarea numarului de inmatriculare (format strict romanesc: cod oficial de judet + 2 cifre sau 2-3 cifre pentru B, nu toate zero, exact 3 litere finale fara Q si fara I sau O ca prima litera, separatori consecventi: lipit, doar spatii sau doar cratime) si formatarea automata cu spatii (ex: B111POP sau B-111-POP devine B 111 POP)
-- Validarea campurilor goale pentru numar de inmatriculare, tip vehicul, nume si prenume, cu mutarea automata a focusului pe campul cu eroare (si protectie daca TARIFE_ORARE este gol)
-- Prevenirea inregistrarilor duplicate (verificata inainte de capacitate, indiferent de tipul vehiculului, cu afisarea locului ocupat):
-  1. daca coincid atat numarul de inmatriculare, cat si persoana, mesajul indica faptul ca ambele au fost deja introduse
-  2. daca coincide doar numarul de inmatriculare, mesajul afiseaza doar ca numarul de inmatriculare a fost deja introdus
-- Selectie unica in tabel (nu permite selectarea simultana a mai multor randuri)
-- Ferestre de confirmare la:
-  1. intrarea vehiculului
-  2. iesirea vehiculului
-  3. salvarea raportului PDF
-  4. inchiderea aplicatiei
-- Mesaj de atentionare daca se apasa butonul de iesire fara a selecta un vehicul din tabel
-- Inregistrarea rapida a intrarii prin apasarea tastei Enter din oricare camp al formularului
-- Prevenirea deschiderii duplicate a ferestrelor secundare (Harta parcare, Manual de utilizare, Despre)
-- Protectie prin try/except la citirea si scrierea fisierelor CSV (PermissionError, OSError, csv.Error, UnicodeDecodeError, ValueError) si citire cu utf-8-sig (compatibil si cu fisierele CSV UTF-8 salvate cu BOM din Excel): evita desincronizarea dintre tabel si fisiere la intrare/iesire cu restaurarea fisierului activ daca scrierea in istoric esueaza pastrand tabelul intact la eroare de reincarcare si afiseaza "eroare CSV" la incasari in loc sa opreasca aplicatia
-- Scriere atomica in fisierele CSV (fisier temporar .tmp_*.csv in acelasi director, flush, os.fsync si inlocuire cu os.replace) pentru prevenirea coruperii sau golirii datelor, cu adaugarea automata a terminatorului de linie daca lipseste si ignorarea fisierelor care contin doar BOM/spatii
-- Citirea pe baza de snapshot binar a fisierului istoric_incasari.csv pentru depistarea modificarilor externe aparute in timpul dialogurilor sau generarii raportului PDF
-- Compatibilitate cu fisiere CSV vechi: parcare_activa.csv in formatul cu 5 coloane (fara nume si prenume) si data/ora de intrare fara secunde (%d-%m-%Y %H:%M)
-- Verificarea automata a fisierelor parcare_activa.csv si istoric_incasari.csv la pornire si reincarcare: semnaleaza printr-un avertisment randurile omise cu numar gresit de coloane din ambele fisiere, numerele de inmatriculare neconforme sau duplicate, numele/prenumele neconforme, tipurile de vehicul necunoscute (taxate cu tariful implicit), datele/orele de intrare invalide (excluse din suma activa) sau in viitor, locurile peste CAPACITATE_MAXIMA, locurile duplicate, locurile invalide, sumele invalide/negative/ne-finite excluse din totalul incasarilor si eventualele erori de citire ale istoric_incasari.csv
-- Monitorizarea in timp real a locurilor libere si ocupate cu ajutorul unei harti a locurilor de parcare (cu bare de derulare, suport pentru rotita mouse-ului si redesenare cu debounce la redimensionare) cu redimensionarea automata a casutei cu numele pentru texte lungi si evidentierea cu portocaliu a locurilor peste capacitate (P25*), duplicate (P1!) sau ambele (P25*!) si cu afisarea tuturor vehiculelor de pe locul duplicat si a locurilor invalide in bannerul de avertizare
-- Calculul automat al tarifului de plata (rotunjit in sus la ora intreaga, minim 1 ora; intrarile cu data/ora in viitor sunt taxate tot cu minim 1 ora)
-- Evidenta si salvarea istoricului incasarilor, precum si calculul incasarilor totale
-- Actualizarea automata a sumelor pentru vehiculele active la fiecare 10 secunde (folosind cache in memorie pentru totalul incasarilor, fara recitirea discului)
-- Exportul rapoartelor in format PDF (detectie automata a fonturilor TrueType cu diacritice cu fallback la Helvetica fara diacritice, numerotare "Pagina X din Y" cu antet pe paginile de continuare si avertismente in sumar pentru eventualele anomalii din date)
-- Optiuni la salvarea raportului PDF: "Da" (salveaza raportul si reseteaza incasarile la 0.00 lei, cu avertizare daca istoricul contine randuri/sume invalide ce vor fi sterse definitiv si oprirea resetarii daca fisierul a fost modificat extern), "Nu" (salveaza un raport informativ pastrand istoricul) sau "Anuleaza" (opreste salvarea); vehiculele active si suma din "Parcare activa" raman intacte in toate cazurile
-- Meniu integrat cu Fisier -> Salveaza raport, Fisier -> Actualizeaza, Fisier -> Iesire si Ajutor -> Manual de utilizare (tarife generate dinamic din TARIFE_ORARE), Ajutor -> Despre
+1. Descrierea aplicației
+
+Această aplicație este destinată gestionării activității unei parcări auto și oferă o evidență clară a intrărilor și ieșirilor, calculul automat al tarifelor și monitorizarea locurilor disponibile în timp real. Principalele funcționalități sunt următoarele:
+
+- Înregistrarea intrărilor și ieșirilor: se rețin numărul de înmatriculare, tipul vehiculului, proprietarul, locul alocat, data și ora (inclusiv secundele, pentru un calcul exact al duratei de staționare).
+- Validarea și formatarea datelor proprietarului: numele poate avea 1–2 cuvinte, iar prenumele 1–3 cuvinte, alcătuite exclusiv din litere latine (inclusiv diacritice), fără cratime duble sau la capete (nici separate prin spații). Aplicația uniformizează automat majusculele, diacriticele pentru „ș” și „ț” și legăturile cu cratimă.
+- Validarea și formatarea numărului de înmatriculare: se respectă formatul oficial românesc (cod de județ valid urmat de 2 cifre, sau 2–3 cifre în cazul Bucureștiului, fără ca toate cifrele să fie zero, și exact 3 litere finale, excluzând litera Q, precum și I sau O pe prima poziție). Separarea caracterelor trebuie să fie consecventă (fără separatori, doar spații sau doar cratime), iar numărul este afișat automat cu spații (de exemplu, B111POP sau B-111-POP devine B 111 POP).
+- Verificarea câmpurilor obligatorii: numărul de înmatriculare, tipul vehiculului, numele și prenumele nu pot rămâne necompletate; la o eroare, cursorul este mutat automat pe câmpul care trebuie corectat. De asemenea, aplicația tratează corespunzător situația în care lista tarifelor orare (TARIFE_ORARE) este goală.
+- Prevenirea înregistrărilor duplicate: verificarea se face înainte de atingerea limitei de capacitate, indiferent de tipul vehiculului, iar mesajul afișează locul deja ocupat. Dacă coincid atât numărul de înmatriculare, cât și proprietarul, sunt semnalate ambele elemente; în caz contrar, mesajul indică doar numărul de înmatriculare deja existent.
+- Utilizare facilă a interfeței: tabelul permite selectarea unui singur rând odată, formularul permite înregistrarea rapidă prin tasta Enter din oricare câmp, iar apăsarea butonului de ieșire fără un vehicul selectat afișează un mesaj de atenționare. Ferestrele secundare (Harta parcării, Manual de utilizare și Despre) nu pot fi deschise în duplicat.
+- Confirmări pentru operațiunile importante: utilizatorul trebuie să confirme intrarea și ieșirea vehiculelor, salvarea raportului PDF și închiderea aplicației.
+- Protecția datelor și gestionarea erorilor CSV: citirea, scrierea, resetarea fișierelor și validarea sumelor sunt protejate împotriva excepțiilor, cu suport pentru fișiere CSV UTF-8 exportate din Excel (inclusiv cele cu marcaj de început de fișier). Dacă reîncărcarea datelor eșuează, tabelul rămâne neschimbat; dacă înregistrarea în istoric dă eroare, fișierul cu vehicule active este restaurat, iar în dreptul încasărilor se afișează „eroare CSV”, fără a opri aplicația.
+- Salvare sigură și detectarea modificărilor externe: fișierele CSV sunt actualizate printr-un mecanism atomic (scriere într-un fișier temporar aflat în același director, sincronizare pe disc și înlocuirea fișierului vechi), reducând riscul de corupere sau pierdere a datelor. La adăugarea în istoric se completează automat separatorul de linie dacă acesta lipsește, iar un fișier istoric_incasari.csv ce conține doar spații sau marcajul de început de fișier este tratat ca gol. Totodată, aplicația păstrează o copie binară de referință a istoricului pentru a observa eventualele modificări externe apărute în timpul dialogurilor sau al generării raportului PDF.
+- Verificarea integrității fișierelor și compatibilitate: la pornire și la reîncărcare sunt acceptate și datele de intrare salvate fără secunde, iar aplicația semnalează printr-un avertisment anomaliile identificate în parcare_activa.csv și istoric_incasari.csv: rânduri omise din cauza numărului greșit de coloane, numere de înmatriculare neconforme sau duplicate, nume ori prenume neconforme, tipuri de vehicule necunoscute (taxate cu tariful implicit), date de intrare invalide (excluse din suma activă) sau plasate în viitor, locuri peste capacitatea maximă, duplicate ori invalide, sume invalide, negative sau nefinite (excluse din totalul încasărilor) și eventualele erori la citirea istoricului.
+- Monitorizarea în timp real pe harta parcării: fereastra cu harta include bare de derulare, suport pentru rotița mouse-ului și redesenare optimizată la redimensionare, evitând actualizările inutile succesive. Căsuțele se lărgesc automat pentru numele mai lungi, locurile cu probleme sunt evidențiate cu portocaliu — peste capacitate (P25*), duplicate (P1!) sau ambele (P25*!) — toate vehiculele de pe un loc duplicat sunt afișate pe hartă, iar un banner de avertizare listează locurile peste capacitate, duplicate și invalide.
+- Calculul tarifului și evidența încasărilor: suma de plată se determină automat prin rotunjirea duratei de staționare în sus la ora întreagă, cu o taxare minimă de o oră (inclusiv pentru intrările cu dată/oră în viitor). Aplicația păstrează istoricul încasărilor, calculează totalul acestora și actualizează sumele vehiculelor active la fiecare 10 secunde, reținând temporar în memorie totalul încasărilor pentru a evita recitirea repetată de pe disc.
+- Exportul rapoartelor PDF: rapoartele identifică automat un font TrueType cu suport pentru diacritice (cu trecere de rezervă la Helvetica fără diacritice dacă nu este găsit niciun font potrivit), includ numerotarea „Pagina X din Y”, afișează antetul pe paginile de continuare și adaugă avertismente în sumar atunci când datele prezintă anomalii.
+- Opțiuni la salvarea raportului PDF:
+  * „Da”: salvează raportul și resetează încasările la 0,00 lei. Dacă istoricul conține rânduri sau sume invalide care se vor pierde definitiv, se afișează un avertisment; dacă fișierul a suferit modificări externe în timpul dialogurilor, se solicită reconfirmare, iar dacă modificarea apare în timpul generării PDF, resetarea este oprită.
+  * „Nu”: salvează un raport informativ și păstrează istoricul intact.
+  * „Anulează”: oprește operațiunea de salvare.
+  În toate cele trei situații, vehiculele active și suma din secțiunea „Parcare activă” rămân neatinse.
+- Meniu integrat:
+  * „Fișier” cuprinde opțiunile „Salvează raport”, „Actualizează” și „Ieșire”.
+  * „Ajutor” include „Manual de utilizare” (cu tarifele generate dinamic din TARIFE_ORARE) și „Despre”.
 
 
-2. Cerinte de sistem si biblioteci utilizate:
+2. Cerințe de sistem și biblioteci utilizate
 
-- Python versiunea 3
+- Python, versiunea 3
 
 Biblioteci standard:
-
-- tkinter, tkinter.ttk: construirea interfetei grafice, ferestre, tabele (Treeview), liste derulante (Combobox)
-- tkinter.font: masurarea reala a latimii textului pentru adaptarea dinamica a casutelor cu nume de pe harta
-- tkinter.messagebox: afisarea mesajelor de validare, eroare, informare si confirmare
-- tkinter.filedialog: deschiderea ferestrei de dialog pentru alegerea locatiei si numelui raportului PDF
-- winsound: redarea sunetului de avertizare la confirmarea inchiderii aplicatiei (cu fallback prin root.bell() pe alte sisteme)
-- datetime: gestionarea datei/orei si calculul duratei de stationare
-- math: rotunjirea orelor de stationare pentru stabilirea tarifului, calculul randurilor de pe harta si verificarea valorilor numerice finite (math.isfinite)
-- csv: salvarea si incarcarea structurata a datelor si prinderea erorilor de format (csv.Error)
-- os: verificarea existentei si dimensiunii fisierelor de date, construirea cailor relative la folderul proiectului, cautarea fonturilor sistem pentru diacritice, scrierea atomica (os.fsync, os.replace, os.makedirs, os.remove) si verificarea ultimului octet (os.SEEK_END)
-- re: validarea formatului numerelor de inmatriculare, normalizarea/formatarea acestora, curatarea etichetelor de loc si validarea/formatarea numelui/prenumelui prin expresii regulate (regex)
-- xml.sax.saxutils: protejarea textului din celulele PDF (escape) fata de caractere speciale XML
-- io: serializarea randurilor CSV in memorie (StringIO) inainte de scriere si parsarea istoricului direct din snapshot-ul binar
-- shutil: copierea continutului existent al fisierului istoric in fisierul temporar (copyfileobj) la adaugarea atomica
-- tempfile: crearea fisierelor temporare (.tmp_*.csv) in acelasi director pentru scrierea atomica
-- unicodedata: normalizarea NFC/NFD, uniformizarea/eliminarea diacriticelor si verificarea alfabetului latin
+- tkinter și tkinter.ttk: construirea interfeței grafice, a ferestrelor, tabelelor (Treeview), listelor derulante (Combobox), suprafeței de desenare și a barelor de derulare.
+- tkinter.font: măsurarea lățimii reale a textului pentru dimensionarea căsuțelor cu nume de pe hartă.
+- tkinter.messagebox: afișarea mesajelor de validare, eroare, informare și confirmare.
+- tkinter.filedialog: alegerea locației și a numelui fișierului pentru raportul PDF.
+- winsound: redarea sunetului de avertizare la confirmarea închiderii aplicației (cu trecere de rezervă la root.bell() pe alte sisteme de operare sau în caz de eroare).
+- datetime: gestionarea datei și orei și calculul duratei de staționare.
+- math: rotunjirea orelor de parcare, organizarea grilei hărții și verificarea valorilor numerice finite (math.isfinite).
+- csv: citirea și scrierea fișierelor CSV și tratarea erorilor de format (csv.Error).
+- os: construirea căilor relative față de directorul scriptului, verificarea existenței și dimensiunii fișierelor, căutarea fonturilor din sistem și realizarea operațiilor atomice pe fișiere.
+- re: validarea și formatarea numerelor de înmatriculare, a numelui și prenumelui, precum și a etichetelor de loc.
+- xml.sax.saxutils: protejarea caracterelor speciale XML din celulele raportului PDF (escape).
+- io: pregătirea rândurilor CSV în memorie (StringIO) și interpretarea istoricului din copia binară de control.
+- shutil: copierea conținutului existent al fișierului de istoric la adăugarea atomică de noi înregistrări (copyfileobj).
+- tempfile: crearea fișierelor temporare în același director pentru salvarea sigură a datelor.
+- unicodedata: normalizarea caracterelor Unicode, uniformizarea sau eliminarea diacriticelor și verificarea apartenenței la alfabetul latin.
 
 Biblioteci externe:
-
-- reportlab (lib.colors, lib.enums.TA_CENTER, lib.pagesizes, lib.styles, pdfbase, pdfgen, platypus): generarea si formatarea rapoartelor PDF
-Pentru instalarea bibliotecii externe reportlab, se executa in terminal comanda - pip install reportlab
-
-
-3. Instructiuni de rulare:
-Pentru a porni aplicatia, se deschide un terminal in directorul proiectului si se executa comanda - python main.py
+- reportlab (lib.colors, lib.enums.TA_CENTER, lib.pagesizes, lib.styles, pdfbase, pdfgen, platypus): generarea și formatarea rapoartelor în format PDF.
+Pentru instalare, se execută în terminal comanda:
+  pip install reportlab
 
 
-4. Fisierele proiectului si datele generate automat:
-- main.py: fisierul care trebuie sa fie rulat pentru a porni aplicatia
-- interfata.py: fisierul care contine codul pentru interfata grafica, harta interactiva, prevenirea deschiderii duplicate a ferestrelor secundare, logica de tarifare, detectarea anomaliilor CSV si exportul PDF
-- date.py: fisierul care gestioneaza validarea/normalizarea numerelor de inmatriculare, validarea/formatarea numelui si prenumelui, validarea sumelor si operatiile atomice cu fisierele CSV (inclusiv incarcarea istoricului incasarilor, snapshot binar si resetarea istoricului)
-- parcare_activa.csv: fisierul care pastreaza vehiculele aflate in prezent in parcare si locurile alocate acestora (salvat in directorul proiectului)
-- istoric_incasari.csv: fisierul care pastreaza istoricul vehiculelor iesite si sumele incasate (se reseteaza doar daca se alege optiunea "Da" la salvarea raportului PDF si fisierul nu a fost modificat extern intre timp)
-- README.txt: documentatia scurta a proiectului si instructiunile de rulare
+3. Instrucțiuni de rulare
+
+Pentru a porni aplicația, se deschide un terminal în directorul proiectului și se execută comanda:
+  python main.py
 
 
-5. Setari configurabile in interfata.py:
-- TITLU_APLICATIE: titlul afisat in ferestre si in raportul PDF
-- CAPACITATE_MAXIMA: numarul total de locuri din parcare
-- TARIFE_ORARE: tariful pe ora in lei pentru fiecare tip de vehicul
-- ETICHETE_TIP: denumirile afisate cu diacritice corecte pentru fiecare tip cunoscut din TARIFE_ORARE (in lipsa unei intrari, se aplica .capitalize())
-- FORMAT_ORA, FORMAT_DATA, FORMAT_COMPLET, FORMAT_COMPLET_FARA_SEC: formatele standard pentru afisarea si parsarea orei si datei (ultimul pastrat pentru compatibilitate cu fisiere CSV vechi)
+4. Fișierele proiectului și datele generate automat
+
+- main.py: punctul de pornire al aplicației.
+- interfata.py: interfața grafică, harta locurilor de parcare, gestionarea ferestrelor secundare, logica de tarifare, depistarea anomaliilor CSV și exportul rapoartelor PDF.
+- date.py: validarea și normalizarea numerelor de înmatriculare și a numelor/prenumelor, validarea sumelor și operațiile sigure cu fișierele CSV (încărcare, copie binară de referință și resetare).
+- parcare_activa.csv: evidența vehiculelor aflate în prezent în parcare și a locurilor ocupate (salvat în directorul scriptului).
+- istoric_incasari.csv: istoricul vehiculelor ieșite și al sumelor încasate (se resetează numai dacă se alege „Da” la salvarea raportului PDF și fișierul nu este modificat extern în timpul generării).
+- README.txt: documentația proiectului și instrucțiunile de rulare.
+
+
+5. Setări configurabile în interfata.py
+
+- TITLU_APLICATIE: titlul afișat în ferestrele aplicației și în raportul PDF.
+- CAPACITATE_MAXIMA: numărul total de locuri disponibile în parcare.
+- TARIFE_ORARE: tariful orar, exprimat în lei, pentru fiecare tip de vehicul.
+- ETICHETE_TIP: denumirile afișate cu diacritice corecte pentru fiecare tip de vehicul cunoscut din TARIFE_ORARE (în lipsa unei intrări dedicate, aplicația afișează denumirea cu inițială majusculă, folosind .capitalize()).
+- FORMAT_ORA, FORMAT_DATA, FORMAT_COMPLET, FORMAT_COMPLET_FARA_SEC: formatele standard utilizate pentru afișarea și interpretarea orei și datei (ultimul asigură compatibilitatea cu înregistrările salvate fără secunde).
