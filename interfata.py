@@ -14,7 +14,7 @@ except ImportError:
 import date  # Conectăm modulul nostru date.py
 
 # Titlu unic folosit în ferestre, raport PDF și documentație
-TITLU_APLICATIE = "Gestionarea unei parcări"
+TITLU_APLICATIE = "Gestiunea unei parcări"
 
 # Setări generale ale parcării; capacitatea maximă și tarifele pot fi modificate aici
 CAPACITATE_MAXIMA = 20
